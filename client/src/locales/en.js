@@ -6,6 +6,7 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    restocking: 'Restocking',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -112,6 +113,19 @@ export default {
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
     quantity: 'Qty',
+    submitted: {
+      title: 'Submitted Orders',
+      empty: 'No restocking orders have been submitted yet',
+      orderNumber: 'Order #',
+      submitted: 'Submitted',
+      items: 'Items',
+      total: 'Total',
+      leadTime: 'Lead Time',
+      expectedDelivery: 'Expected Delivery',
+      status: 'Status',
+      statusSubmitted: 'Submitted',
+      days: '{count} days'
+    },
     table: {
       orderNumber: 'Order Number',
       orderId: 'Order ID',
@@ -126,6 +140,43 @@ export default {
       status: 'Status',
       expectedDelivery: 'Expected Delivery',
       actualDelivery: 'Actual Delivery'
+    }
+  },
+
+  // Restocking
+  restocking: {
+    title: 'Restocking',
+    description: 'Plan replenishment orders based on demand forecasts and your budget',
+    budgetTitle: 'Restocking Budget',
+    budgetLabel: 'Budget',
+    stats: {
+      budget: 'Budget',
+      plannedCost: 'Planned Cost',
+      remainingBudget: 'Remaining Budget',
+      maxLeadTime: 'Max Lead Time'
+    },
+    days: '{count} days',
+    recommendations: 'Recommended Items',
+    table: {
+      sku: 'SKU',
+      item: 'Item',
+      trend: 'Trend',
+      demandGap: 'Demand Gap',
+      quantity: 'Qty',
+      unitCost: 'Unit Cost',
+      lineTotal: 'Line Total',
+      leadTime: 'Lead Time'
+    },
+    empty: 'No items fit within this budget',
+    placeOrder: 'Place Order',
+    placing: 'Placing...',
+    loadError: 'Failed to load recommendations',
+    orderError: 'Failed to place order',
+    confirmation: {
+      title: 'Order placed',
+      orderNumber: 'Order number',
+      expectedDelivery: 'Expected delivery',
+      viewOrders: 'View in Orders'
     }
   },
 
