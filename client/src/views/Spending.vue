@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadData" />
     <div v-else>
       <!-- Revenue & Financial KPIs -->
       <div class="stats-grid-finance">
@@ -89,7 +89,15 @@
             </div>
             <div class="chart-area">
               <div v-for="month in monthlySpending" :key="month.month" class="bar-group">
-                <div class="stacked-bar" @click="showCostDetail(month)">
+                <div
+                  class="stacked-bar"
+                  role="button"
+                  tabindex="0"
+                  :aria-label="t('finance.viewMonthCosts', { month: translateMonth(month.month), total: currencySymbol + (month.procurement + month.operational + month.labor + month.overhead).toLocaleString() })"
+                  @click="showCostDetail(month)"
+                  @keydown.enter.prevent="showCostDetail(month)"
+                  @keydown.space.prevent="showCostDetail(month)"
+                >
                   <div class="bar-segment procurement" :style="{ height: getBarHeight(month.procurement) + '%' }" :title="`Procurement: ${currencySymbol}${month.procurement.toLocaleString()}`"></div>
                   <div class="bar-segment operational" :style="{ height: getBarHeight(month.operational) + '%' }" :title="`Operational: ${currencySymbol}${month.operational.toLocaleString()}`"></div>
                   <div class="bar-segment labor" :style="{ height: getBarHeight(month.labor) + '%' }" :title="`Labor: ${currencySymbol}${month.labor.toLocaleString()}`"></div>
@@ -150,7 +158,16 @@
                   class="clickable-row"
                   @click="handleTransactionClick(transaction)"
                 >
-                  <td class="transaction-id">{{ transaction.id.toString().padStart(3, '0') }}</td>
+                  <td class="transaction-id">
+                    <button
+                      type="button"
+                      class="row-action"
+                      :aria-label="t('finance.viewTransaction', { id: transaction.id.toString().padStart(3, '0') })"
+                      @click.stop="handleTransactionClick(transaction)"
+                    >
+                      {{ transaction.id.toString().padStart(3, '0') }}
+                    </button>
+                  </td>
                   <td class="transaction-description">{{ transaction.description }}</td>
                   <td class="transaction-vendor">{{ transaction.vendor }}</td>
                   <td class="transaction-date">{{ formatDateShort(transaction.date) }}</td>
@@ -172,6 +189,7 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -182,6 +200,7 @@ import CostDetailModal from '../components/CostDetailModal.vue'
 export default {
   name: 'Spending',
   components: {
+    ErrorState,
     CostDetailModal
   },
   setup() {
@@ -348,6 +367,7 @@ export default {
     })
 
     const loadData = async () => {
+      error.value = null
       try {
         loading.value = true
         const [summaryRes, monthlyRes, categoryRes, transactionsRes, ordersRes] = await Promise.all([
@@ -364,7 +384,8 @@ export default {
         allTransactions.value = transactionsRes
         allOrders.value = ordersRes
       } catch (err) {
-        error.value = 'Failed to load financial data: ' + err.message
+        console.error('Failed to load spending data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -460,6 +481,7 @@ export default {
     onMounted(loadData)
 
     return {
+      loadData,
       t,
       loading,
       error,

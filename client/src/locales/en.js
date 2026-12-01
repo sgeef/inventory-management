@@ -7,6 +7,7 @@ export default {
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
     restocking: 'Restocking',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -44,6 +45,7 @@ export default {
       title: 'Inventory Value by Category'
     },
     inventoryShortages: {
+      viewDetails: 'View shortage details for order {order}',
       title: 'Inventory Shortages',
       noShortages: 'No inventory shortages - all orders can be fulfilled!',
       noData: 'No inventory data for selected filters',
@@ -59,6 +61,7 @@ export default {
       days: 'days'
     },
     topProducts: {
+      viewDetails: 'View details for {name}',
       title: 'Top Products by Revenue',
       sku: 'SKU',
       product: 'Product',
@@ -75,6 +78,7 @@ export default {
 
   // Inventory
   inventory: {
+    viewDetails: 'View details for {sku}',
     title: 'Inventory',
     description: 'Track and manage all inventory items',
     stockLevels: 'Stock Levels',
@@ -172,6 +176,13 @@ export default {
     placing: 'Placing...',
     loadError: 'Failed to load recommendations',
     orderError: 'Failed to place order',
+    confirmOrder: {
+      title: 'Confirm restocking order',
+      message: 'This commits spend and cannot be undone.',
+      lineItems: 'Line items',
+      total: 'Order total',
+      confirm: 'Confirm Order'
+    },
     confirmation: {
       title: 'Order placed',
       orderNumber: 'Order number',
@@ -182,6 +193,8 @@ export default {
 
   // Finance/Spending
   finance: {
+    viewTransaction: 'View details for transaction {id}',
+    viewMonthCosts: 'View cost breakdown for {month}, total {total}',
     title: 'Finance Dashboard',
     description: 'Track revenue, costs, and financial performance',
     totalRevenue: 'Total Revenue',
@@ -298,6 +311,38 @@ export default {
     tokyo: 'Tokyo'
   },
 
+  // Reports
+  reports: {
+    title: 'Performance Reports',
+    description: 'View quarterly performance metrics and monthly trends',
+    empty: 'No report data available for the selected filters',
+    quarterly: {
+      title: 'Quarterly Performance',
+      quarter: 'Quarter',
+      totalOrders: 'Total Orders',
+      totalRevenue: 'Total Revenue',
+      avgOrderValue: 'Avg Order Value',
+      fulfillmentRate: 'Fulfillment Rate'
+    },
+    trend: {
+      title: 'Monthly Revenue Trend'
+    },
+    mom: {
+      title: 'Month-over-Month Analysis',
+      month: 'Month',
+      orders: 'Orders',
+      revenue: 'Revenue',
+      change: 'Change',
+      growthRate: 'Growth Rate'
+    },
+    stats: {
+      totalRevenue: 'Total Revenue (YTD)',
+      avgMonthlyRevenue: 'Avg Monthly Revenue',
+      totalOrders: 'Total Orders (YTD)',
+      bestQuarter: 'Best Performing Quarter'
+    }
+  },
+
   // Months
   months: {
     jan: 'Jan',
@@ -327,6 +372,7 @@ export default {
 
   // Profile Menu
   profile: {
+    menuLabel: 'Account menu',
     profileDetails: 'Profile Details',
     myTasks: 'My Tasks',
     logout: 'Logout'
@@ -357,15 +403,50 @@ export default {
 
   // Language
   language: {
+    label: 'Language',
     english: 'English',
     japanese: 'Japanese',
     selectLanguage: 'Select Language'
+  },
+
+  // Purchase orders
+  purchaseOrder: {
+    createButton: 'Create PO',
+    viewButton: 'View PO',
+    createTitle: 'Create Purchase Order',
+    viewTitle: 'Purchase Order Details',
+    shortage: 'Shortage',
+    units: 'units',
+    supplierName: 'Supplier Name',
+    quantity: 'Quantity',
+    unitCost: 'Unit Cost',
+    total: 'Total',
+    expectedDeliveryDate: 'Expected Delivery Date',
+    notes: 'Notes (optional)',
+    poId: 'PO ID',
+    status: 'Status',
+    createdDate: 'Created Date',
+    submit: 'Create Purchase Order',
+    submitting: 'Creating...',
+    loading: 'Loading purchase order...',
+    loadFailed: 'Failed to load purchase order',
+    createFailed: 'Failed to create purchase order',
+    errors: {
+      supplierRequired: 'Supplier name is required',
+      quantityInvalid: 'Quantity must be a whole number of at least 1',
+      unitCostInvalid: 'Unit cost must be greater than 0',
+      dateRequired: 'Expected delivery date is required',
+      datePast: 'Expected delivery date must be today or later'
+    }
   },
 
   // Common
   common: {
     loading: 'Loading...',
     error: 'Error',
+    loadError: 'Could not load this data. Please try again.',
+    retry: 'Retry',
+    networkError: 'Unable to reach the server. Check your connection and try again.',
     noData: 'No data available',
     viewDetails: 'View Details',
     close: 'Close',

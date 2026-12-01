@@ -26,7 +26,7 @@
             {{ t('nav.restocking') }}
           </router-link>
           <router-link to="/reports" :class="{ active: $route.path === '/reports' }">
-            Reports
+            {{ t('nav.reports') }}
           </router-link>
         </nav>
         <LanguageSwitcher />
@@ -199,21 +199,25 @@ body {
   margin: 0 auto;
   display: flex;
   align-items: center;
-  padding: 0 2rem;
+  padding: 0 1.5rem;
   height: 70px;
+  gap: 0.5rem;
 }
 
 .nav-container > .nav-tabs {
   margin-left: auto;
-  margin-right: 1rem;
+  margin-right: 0.5rem;
 }
 
 .nav-container > .language-switcher {
-  margin-right: 1rem;
+  margin-right: 0.5rem;
 }
 
 .logo {
   display: flex;
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
   align-items: baseline;
   gap: 0.75rem;
 }
@@ -223,9 +227,14 @@ body {
   font-weight: 700;
   color: #0f172a;
   letter-spacing: -0.025em;
+  white-space: nowrap;
 }
 
 .subtitle {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
   font-size: 0.813rem;
   color: #64748b;
   font-weight: 400;
@@ -235,11 +244,13 @@ body {
 
 .nav-tabs {
   display: flex;
-  gap: 0.25rem;
+  gap: 0.125rem;
+  flex-shrink: 0;
 }
 
 .nav-tabs a {
-  padding: 0.625rem 1.25rem;
+  padding: 0.625rem 0.75rem;
+  white-space: nowrap;
   color: #64748b;
   text-decoration: none;
   font-weight: 500;
@@ -485,5 +496,16 @@ tbody tr:hover {
   border-radius: 8px;
   margin: 1rem 0;
   font-size: 0.938rem;
+}
+
+.row-action {
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  text-align: inherit;
+  cursor: pointer;
 }
 </style>

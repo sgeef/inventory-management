@@ -40,7 +40,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadOrders" />
     <div v-else>
       <div class="stats-grid">
         <div class="stat-card success">
@@ -113,6 +113,7 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -120,6 +121,7 @@ import { useI18n } from '../composables/useI18n'
 
 export default {
   name: 'Orders',
+  components: { ErrorState },
   setup() {
     const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
 
@@ -142,6 +144,7 @@ export default {
     } = useFilters()
 
     const loadOrders = async () => {
+      error.value = null
       try {
         loading.value = true
         const filters = getCurrentFilters()
@@ -154,7 +157,8 @@ export default {
           return dateA - dateB
         })
       } catch (err) {
-        error.value = 'Failed to load orders: ' + err.message
+        console.error('Failed to load orders data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -209,6 +213,7 @@ export default {
     })
 
     return {
+      loadOrders,
       t,
       formatMoney,
       loading,
