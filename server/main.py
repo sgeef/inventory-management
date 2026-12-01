@@ -525,6 +525,7 @@ def _order_stats(filtered_orders: list) -> dict:
     """Aggregate order totals used by the dashboard charts and KPIs."""
     status_counts = {"delivered": 0, "shipped": 0, "processing": 0, "backordered": 0}
     orders_by_month = [0] * 12
+    revenue_by_month = [0.0] * 12
     total_value = 0.0
     delivered = 0
     on_time = 0
@@ -540,6 +541,7 @@ def _order_stats(filtered_orders: list) -> dict:
         order_dt = _parse_dt(order.get("order_date"))
         if order_dt:
             orders_by_month[order_dt.month - 1] += 1
+            revenue_by_month[order_dt.month - 1] += order.get("total_value") or 0
 
         if status == "delivered":
             delivered += 1
@@ -557,6 +559,7 @@ def _order_stats(filtered_orders: list) -> dict:
         "avg_order_value": round(total_value / order_count, 2) if order_count else 0,
         "status_counts": status_counts,
         "orders_by_month": orders_by_month,
+        "revenue_by_month": [round(v, 2) for v in revenue_by_month],
         "on_time_rate": round(on_time / delivered * 100, 2) if delivered else 0,
         "avg_fulfillment_days": round(days_total / days_count, 2) if days_count else 0,
     }

@@ -226,3 +226,8 @@ class TestDashboardSummaryAggregates:
         data = client.get("/api/dashboard/summary").json()
         total = sum(c["value"] for c in data["inventory_by_category"])
         assert total == pytest.approx(data["total_inventory_value"], abs=0.5)
+
+    def test_revenue_by_month_matches_total(self, client):
+        data = client.get("/api/dashboard/summary").json()
+        assert len(data["revenue_by_month"]) == 12
+        assert sum(data["revenue_by_month"]) == pytest.approx(data["total_orders_value"], abs=0.5)
