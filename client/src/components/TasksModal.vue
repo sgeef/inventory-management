@@ -421,7 +421,7 @@ label {
 
 .task-item.completed .task-title {
   text-decoration: line-through;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .task-delete-btn {
@@ -486,7 +486,7 @@ label {
 }
 
 .task-due-date svg {
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .status-badge {

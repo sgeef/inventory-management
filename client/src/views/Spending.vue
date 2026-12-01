@@ -648,7 +648,7 @@ export default {
   justify-content: space-between;
   padding-right: 1rem;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   border-right: 1px solid #e2e8f0;
 }
 
