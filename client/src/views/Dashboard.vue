@@ -854,6 +854,7 @@ export default {
       ordersPercent,
       fillRate,
       donut,
+      statusData,
       orderHealthMetrics,
       categoryRows,
       topProductRows,
