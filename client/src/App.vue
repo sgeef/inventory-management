@@ -171,6 +171,12 @@ export default {
   box-sizing: border-box;
 }
 
+/* Visible keyboard focus indicator (2px, ~5:1 on white and slate backgrounds) */
+:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   background: #f8fafc;

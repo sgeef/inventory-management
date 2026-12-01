@@ -1438,7 +1438,6 @@ export default {
 }
 
 .task-input:focus {
-  outline: none;
   border-color: #667eea;
 }
 
