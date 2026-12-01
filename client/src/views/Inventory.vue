@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadInventory" />
     <div v-else>
       <div class="card">
         <div class="card-header">
@@ -84,6 +84,7 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -93,6 +94,7 @@ import InventoryDetailModal from '../components/InventoryDetailModal.vue'
 export default {
   name: 'Inventory',
   components: {
+    ErrorState,
     InventoryDetailModal
   },
   setup() {
@@ -150,6 +152,7 @@ export default {
     })
 
     const loadInventory = async () => {
+      error.value = null
       try {
         loading.value = true
         const filters = getCurrentFilters()
@@ -159,7 +162,8 @@ export default {
           category: filters.category
         })
       } catch (err) {
-        error.value = 'Failed to load inventory: ' + err.message
+        console.error('Failed to load inventory data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -204,6 +208,7 @@ export default {
     onMounted(loadInventory)
 
     return {
+      loadInventory,
       t,
       loading,
       error,

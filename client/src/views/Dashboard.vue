@@ -5,7 +5,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t("common.loading") }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadData" />
     <div v-else>
       <!-- Key Performance Indicators -->
       <div class="kpi-section">
@@ -512,6 +512,7 @@
 </template>
 
 <script>
+import ErrorState from "../components/ErrorState.vue";
 import { ref, onMounted, computed, watch } from "vue";
 import { api } from "../api";
 import { useFilters } from "../composables/useFilters";
@@ -524,6 +525,7 @@ import PurchaseOrderModal from "../components/PurchaseOrderModal.vue";
 export default {
   name: "Dashboard",
   components: {
+    ErrorState,
     ProductDetailModal,
     BacklogDetailModal,
     PurchaseOrderModal,
@@ -822,6 +824,7 @@ export default {
     });
 
     const loadData = async () => {
+      error.value = null;
       try {
         loading.value = true;
         const filters = getCurrentFilters();
@@ -839,7 +842,8 @@ export default {
         inventoryItems.value = inventoryData;
         allBacklogItems.value = backlogData;
       } catch (err) {
-        error.value = "Failed to load dashboard data: " + err.message;
+        console.error('Failed to load dashboard data:', err);
+        error.value = true;
       } finally {
         loading.value = false;
       }
@@ -859,8 +863,13 @@ export default {
       );
     });
 
+    // Circumference of the r=65 donut circles in the template
+    const DONUT_CIRCUMFERENCE = 2 * Math.PI * 65;
+
     const getCircleSegment = (value) => {
-      return totalOrders.value > 0 ? (value / totalOrders.value) * 440 : 0;
+      return totalOrders.value > 0
+        ? (value / totalOrders.value) * DONUT_CIRCUMFERENCE
+        : 0;
     };
 
     const getStockBadge = (level) => {
@@ -957,6 +966,7 @@ export default {
     onMounted(loadData);
 
     return {
+      loadData,
       t,
       loading,
       error,

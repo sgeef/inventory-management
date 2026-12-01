@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadData" />
     <div v-else>
       <!-- Revenue & Financial KPIs -->
       <div class="stats-grid-finance">
@@ -172,6 +172,7 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -182,6 +183,7 @@ import CostDetailModal from '../components/CostDetailModal.vue'
 export default {
   name: 'Spending',
   components: {
+    ErrorState,
     CostDetailModal
   },
   setup() {
@@ -348,6 +350,7 @@ export default {
     })
 
     const loadData = async () => {
+      error.value = null
       try {
         loading.value = true
         const [summaryRes, monthlyRes, categoryRes, transactionsRes, ordersRes] = await Promise.all([
@@ -364,7 +367,8 @@ export default {
         allTransactions.value = transactionsRes
         allOrders.value = ordersRes
       } catch (err) {
-        error.value = 'Failed to load financial data: ' + err.message
+        console.error('Failed to load spending data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -460,6 +464,7 @@ export default {
     onMounted(loadData)
 
     return {
+      loadData,
       t,
       loading,
       error,

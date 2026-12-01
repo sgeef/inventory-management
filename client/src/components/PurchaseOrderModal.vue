@@ -233,6 +233,7 @@
 import { ref, reactive, computed, watch } from "vue";
 import { api } from "../api";
 import { useI18n } from "../composables/useI18n";
+import { extractError as sharedExtractError } from "../utils/errors";
 
 const pad = (n) => String(n).padStart(2, "0");
 const localDateString = (d) =>
@@ -374,19 +375,12 @@ export default {
       return Object.keys(errors).length === 0;
     };
 
-    const extractError = (err) => {
-      const detail = err.response?.data?.detail;
-      if (typeof detail === "string") return detail;
-      if (Array.isArray(detail)) {
-        return (
-          detail
-            .map((d) => d.msg)
-            .filter(Boolean)
-            .join("; ") || t("purchaseOrder.createFailed")
-        );
-      }
-      return t("purchaseOrder.createFailed");
-    };
+    const extractError = (err) =>
+      sharedExtractError(
+        err,
+        t("purchaseOrder.createFailed"),
+        t("common.networkError"),
+      );
 
     const submit = async () => {
       if (submitting.value || !validate()) return;

@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">Loading reports...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadData" />
     <div v-else>
       <!-- Quarterly Performance -->
       <div class="card">
@@ -125,10 +125,12 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import axios from 'axios'
 
 export default {
   name: 'Reports',
+  components: { ErrorState },
   data() {
     return {
       loading: true,
@@ -146,6 +148,7 @@ export default {
   },
   methods: {
     async loadData() {
+      this.error = null
       try {
         this.loading = true
 
@@ -162,7 +165,7 @@ export default {
 
       } catch (err) {
         console.error('Error loading reports:', err)
-        this.error = 'Failed to load reports: ' + err.message
+        this.error = true
       } finally {
         this.loading = false
       }

@@ -172,6 +172,13 @@ export default {
     placing: 'Placing...',
     loadError: 'Failed to load recommendations',
     orderError: 'Failed to place order',
+    confirmOrder: {
+      title: 'Confirm restocking order',
+      message: 'This commits spend and cannot be undone.',
+      lineItems: 'Line items',
+      total: 'Order total',
+      confirm: 'Confirm Order'
+    },
     confirmation: {
       title: 'Order placed',
       orderNumber: 'Order number',
@@ -397,6 +404,9 @@ export default {
   common: {
     loading: 'Loading...',
     error: 'Error',
+    loadError: 'Could not load this data. Please try again.',
+    retry: 'Retry',
+    networkError: 'Unable to reach the server. Check your connection and try again.',
     noData: 'No data available',
     viewDetails: 'View Details',
     close: 'Close',

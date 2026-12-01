@@ -172,6 +172,13 @@ export default {
     placing: '発注中...',
     loadError: '推奨品目の読み込みに失敗しました',
     orderError: '発注に失敗しました',
+    confirmOrder: {
+      title: '補充発注の確認',
+      message: 'この発注は支出が確定し、取り消すことはできません。',
+      lineItems: '明細件数',
+      total: '発注合計',
+      confirm: '発注を確定'
+    },
     confirmation: {
       title: '発注が完了しました',
       orderNumber: '注文番号',
@@ -397,6 +404,9 @@ export default {
   common: {
     loading: '読み込み中...',
     error: 'エラー',
+    loadError: 'データを読み込めませんでした。もう一度お試しください。',
+    retry: '再試行',
+    networkError: 'サーバーに接続できません。接続を確認して、もう一度お試しください。',
     noData: 'データがありません',
     viewDetails: '詳細を見る',
     close: '閉じる',
