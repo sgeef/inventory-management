@@ -2,108 +2,213 @@
   <Teleport to="body">
     <Transition name="modal">
       <div v-if="isOpen && backlogItem" class="modal-overlay" @click="close">
-        <div class="modal-container" role="dialog" aria-modal="true" @click.stop>
+        <div
+          class="modal-container"
+          role="dialog"
+          aria-modal="true"
+          @click.stop
+        >
           <div class="modal-header">
             <h3 class="modal-title">
-              {{ mode === 'view' ? t('purchaseOrder.viewTitle') : t('purchaseOrder.createTitle') }}
+              {{
+                mode === "view"
+                  ? t("purchaseOrder.viewTitle")
+                  : t("purchaseOrder.createTitle")
+              }}
             </h3>
-            <button class="close-button" type="button" :aria-label="t('common.close')" @click="close">
+            <button
+              class="close-button"
+              type="button"
+              :aria-label="t('common.close')"
+              @click="close"
+            >
               <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path d="M15 5L5 15M5 5L15 15" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                <path
+                  d="M15 5L5 15M5 5L15 15"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
               </svg>
             </button>
           </div>
 
           <div class="modal-body">
             <div class="item-summary">
-              <div class="item-name">{{ translateProductName(backlogItem.item_name) }}</div>
+              <div class="item-name">
+                {{ translateProductName(backlogItem.item_name) }}
+              </div>
               <div class="item-meta">
                 <span class="mono">{{ backlogItem.item_sku }}</span>
                 <span class="mono">{{ backlogItem.order_id }}</span>
-                <span>{{ t('purchaseOrder.shortage') }}: {{ shortage }} {{ t('purchaseOrder.units') }}</span>
+                <span
+                  >{{ t("purchaseOrder.shortage") }}: {{ shortage }}
+                  {{ t("purchaseOrder.units") }}</span
+                >
               </div>
             </div>
 
             <!-- View mode -->
             <template v-if="mode === 'view'">
-              <div v-if="viewLoading" class="state-message">{{ t('purchaseOrder.loading') }}</div>
-              <div v-else-if="viewError" class="error-message">{{ viewError }}</div>
+              <div v-if="viewLoading" class="state-message">
+                {{ t("purchaseOrder.loading") }}
+              </div>
+              <div v-else-if="viewError" class="error-message">
+                {{ viewError }}
+              </div>
               <div v-else-if="purchaseOrder" class="info-grid">
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.poId') }}</div>
+                  <div class="info-label">{{ t("purchaseOrder.poId") }}</div>
                   <div class="info-value mono">{{ purchaseOrder.id }}</div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.status') }}</div>
-                  <div class="info-value"><span class="badge">{{ purchaseOrder.status }}</span></div>
+                  <div class="info-label">{{ t("purchaseOrder.status") }}</div>
+                  <div class="info-value">
+                    <span class="badge">{{ purchaseOrder.status }}</span>
+                  </div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.supplierName') }}</div>
-                  <div class="info-value">{{ purchaseOrder.supplier_name }}</div>
+                  <div class="info-label">
+                    {{ t("purchaseOrder.supplierName") }}
+                  </div>
+                  <div class="info-value">
+                    {{ purchaseOrder.supplier_name }}
+                  </div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.quantity') }}</div>
+                  <div class="info-label">
+                    {{ t("purchaseOrder.quantity") }}
+                  </div>
                   <div class="info-value">{{ purchaseOrder.quantity }}</div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.unitCost') }}</div>
-                  <div class="info-value">{{ formatMoney(purchaseOrder.unit_cost) }}</div>
+                  <div class="info-label">
+                    {{ t("purchaseOrder.unitCost") }}
+                  </div>
+                  <div class="info-value">
+                    {{ formatMoney(purchaseOrder.unit_cost) }}
+                  </div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.total') }}</div>
-                  <div class="info-value">{{ formatMoney(purchaseOrder.quantity * purchaseOrder.unit_cost) }}</div>
+                  <div class="info-label">{{ t("purchaseOrder.total") }}</div>
+                  <div class="info-value">
+                    {{
+                      formatMoney(
+                        purchaseOrder.quantity * purchaseOrder.unit_cost,
+                      )
+                    }}
+                  </div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.expectedDeliveryDate') }}</div>
-                  <div class="info-value">{{ formatDate(purchaseOrder.expected_delivery_date) }}</div>
+                  <div class="info-label">
+                    {{ t("purchaseOrder.expectedDeliveryDate") }}
+                  </div>
+                  <div class="info-value">
+                    {{ formatDate(purchaseOrder.expected_delivery_date) }}
+                  </div>
                 </div>
                 <div class="info-item">
-                  <div class="info-label">{{ t('purchaseOrder.createdDate') }}</div>
-                  <div class="info-value">{{ formatDate(purchaseOrder.created_date) }}</div>
+                  <div class="info-label">
+                    {{ t("purchaseOrder.createdDate") }}
+                  </div>
+                  <div class="info-value">
+                    {{ formatDate(purchaseOrder.created_date) }}
+                  </div>
                 </div>
                 <div v-if="purchaseOrder.notes" class="info-item full">
-                  <div class="info-label">{{ t('purchaseOrder.notes') }}</div>
+                  <div class="info-label">{{ t("purchaseOrder.notes") }}</div>
                   <div class="info-value">{{ purchaseOrder.notes }}</div>
                 </div>
               </div>
             </template>
 
             <!-- Create mode -->
-            <form v-else id="po-form" class="po-form" novalidate @submit.prevent="submit">
+            <form
+              v-else
+              id="po-form"
+              class="po-form"
+              novalidate
+              @submit.prevent="submit"
+            >
               <div class="form-field full">
-                <label for="po-supplier">{{ t('purchaseOrder.supplierName') }}</label>
-                <input id="po-supplier" v-model.trim="form.supplier_name" type="text" maxlength="200" />
-                <div v-if="errors.supplier_name" class="field-error">{{ errors.supplier_name }}</div>
+                <label for="po-supplier">{{
+                  t("purchaseOrder.supplierName")
+                }}</label>
+                <input
+                  id="po-supplier"
+                  v-model.trim="form.supplier_name"
+                  type="text"
+                  maxlength="200"
+                />
+                <div v-if="errors.supplier_name" class="field-error">
+                  {{ errors.supplier_name }}
+                </div>
               </div>
               <div class="form-field">
-                <label for="po-quantity">{{ t('purchaseOrder.quantity') }}</label>
-                <input id="po-quantity" v-model="form.quantity" type="number" min="1" step="1" />
-                <div v-if="errors.quantity" class="field-error">{{ errors.quantity }}</div>
+                <label for="po-quantity">{{
+                  t("purchaseOrder.quantity")
+                }}</label>
+                <input
+                  id="po-quantity"
+                  v-model="form.quantity"
+                  type="number"
+                  min="1"
+                  step="1"
+                />
+                <div v-if="errors.quantity" class="field-error">
+                  {{ errors.quantity }}
+                </div>
               </div>
               <div class="form-field">
-                <label for="po-cost">{{ t('purchaseOrder.unitCost') }}</label>
-                <input id="po-cost" v-model="form.unit_cost" type="number" min="0" step="0.01" />
-                <div v-if="errors.unit_cost" class="field-error">{{ errors.unit_cost }}</div>
+                <label for="po-cost">{{ t("purchaseOrder.unitCost") }}</label>
+                <input
+                  id="po-cost"
+                  v-model="form.unit_cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                />
+                <div v-if="errors.unit_cost" class="field-error">
+                  {{ errors.unit_cost }}
+                </div>
               </div>
               <div class="form-field">
-                <label for="po-date">{{ t('purchaseOrder.expectedDeliveryDate') }}</label>
-                <input id="po-date" v-model="form.expected_delivery_date" type="date" :min="todayString" />
-                <div v-if="errors.expected_delivery_date" class="field-error">{{ errors.expected_delivery_date }}</div>
+                <label for="po-date">{{
+                  t("purchaseOrder.expectedDeliveryDate")
+                }}</label>
+                <input
+                  id="po-date"
+                  v-model="form.expected_delivery_date"
+                  type="date"
+                  :min="todayString"
+                />
+                <div v-if="errors.expected_delivery_date" class="field-error">
+                  {{ errors.expected_delivery_date }}
+                </div>
               </div>
               <div class="form-field total-field">
-                <label>{{ t('purchaseOrder.total') }}</label>
+                <label>{{ t("purchaseOrder.total") }}</label>
                 <div class="total-value">{{ formatMoney(total) }}</div>
               </div>
               <div class="form-field full">
-                <label for="po-notes">{{ t('purchaseOrder.notes') }}</label>
-                <textarea id="po-notes" v-model="form.notes" rows="3" maxlength="1000"></textarea>
+                <label for="po-notes">{{ t("purchaseOrder.notes") }}</label>
+                <textarea
+                  id="po-notes"
+                  v-model="form.notes"
+                  rows="3"
+                  maxlength="1000"
+                ></textarea>
               </div>
-              <div v-if="submitError" class="error-message full">{{ submitError }}</div>
+              <div v-if="submitError" class="error-message full">
+                {{ submitError }}
+              </div>
             </form>
           </div>
 
           <div class="modal-footer">
-            <button type="button" class="btn-secondary" @click="close">{{ t('common.close') }}</button>
+            <button type="button" class="btn-secondary" @click="close">
+              {{ t("common.close") }}
+            </button>
             <button
               v-if="mode !== 'view'"
               type="submit"
@@ -111,7 +216,11 @@
               class="btn-primary"
               :disabled="submitting"
             >
-              {{ submitting ? t('purchaseOrder.submitting') : t('purchaseOrder.submit') }}
+              {{
+                submitting
+                  ? t("purchaseOrder.submitting")
+                  : t("purchaseOrder.submit")
+              }}
             </button>
           </div>
         </div>
@@ -121,143 +230,168 @@
 </template>
 
 <script>
-import { ref, reactive, computed, watch } from 'vue'
-import { api } from '../api'
-import { useI18n } from '../composables/useI18n'
+import { ref, reactive, computed, watch } from "vue";
+import { api } from "../api";
+import { useI18n } from "../composables/useI18n";
 
-const pad = (n) => String(n).padStart(2, '0')
-const localDateString = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const pad = (n) => String(n).padStart(2, "0");
+const localDateString = (d) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 export default {
-  name: 'PurchaseOrderModal',
+  name: "PurchaseOrderModal",
   props: {
     isOpen: { type: Boolean, default: false },
     backlogItem: { type: Object, default: null },
-    mode: { type: String, default: 'create' }
+    mode: { type: String, default: "create" },
   },
-  emits: ['close', 'po-created'],
+  emits: ["close", "po-created"],
   setup(props, { emit }) {
-    const { t, translateProductName } = useI18n()
+    const { t, translateProductName } = useI18n();
 
     const form = reactive({
-      supplier_name: '',
+      supplier_name: "",
       quantity: 1,
-      unit_cost: '',
-      expected_delivery_date: '',
-      notes: ''
-    })
-    const errors = reactive({})
-    const submitting = ref(false)
-    const submitError = ref(null)
+      unit_cost: "",
+      expected_delivery_date: "",
+      notes: "",
+    });
+    const errors = reactive({});
+    const submitting = ref(false);
+    const submitError = ref(null);
 
-    const purchaseOrder = ref(null)
-    const viewLoading = ref(false)
-    const viewError = ref(null)
+    const purchaseOrder = ref(null);
+    const viewLoading = ref(false);
+    const viewError = ref(null);
 
-    const todayString = ref(localDateString(new Date()))
+    const todayString = ref(localDateString(new Date()));
 
     const shortage = computed(() => {
-      if (!props.backlogItem) return 0
-      return Math.max(0, props.backlogItem.quantity_needed - props.backlogItem.quantity_available)
-    })
+      if (!props.backlogItem) return 0;
+      return Math.max(
+        0,
+        props.backlogItem.quantity_needed -
+          props.backlogItem.quantity_available,
+      );
+    });
 
     const total = computed(() => {
-      const q = Number(form.quantity)
-      const c = Number(form.unit_cost)
-      if (!Number.isFinite(q) || !Number.isFinite(c) || q < 0 || c < 0) return 0
-      return q * c
-    })
+      const q = Number(form.quantity);
+      const c = Number(form.unit_cost);
+      if (!Number.isFinite(q) || !Number.isFinite(c) || q < 0 || c < 0)
+        return 0;
+      return q * c;
+    });
 
     const formatMoney = (value) => {
-      const n = Number(value)
-      if (!Number.isFinite(n)) return '-'
-      return n.toLocaleString('en-US', { style: 'currency', currency: 'USD' })
-    }
+      const n = Number(value);
+      if (!Number.isFinite(n)) return "-";
+      return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+    };
 
     const formatDate = (value) => {
-      if (!value) return '-'
+      if (!value) return "-";
       // Date-only strings (YYYY-MM-DD) parse as UTC; treat them as local dates instead
-      const d = new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value)
-      if (isNaN(d.getTime())) return value
-      return d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-    }
+      const d = new Date(
+        /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value,
+      );
+      if (isNaN(d.getTime())) return value;
+      return d.toLocaleDateString("en-US", {
+        year: "numeric",
+        month: "long",
+        day: "numeric",
+      });
+    };
 
     const resetForm = () => {
-      form.supplier_name = ''
-      form.quantity = shortage.value >= 1 ? shortage.value : 1
-      form.unit_cost = ''
-      form.expected_delivery_date = ''
-      form.notes = ''
-      Object.keys(errors).forEach((k) => delete errors[k])
-      submitError.value = null
-      submitting.value = false
-      todayString.value = localDateString(new Date())
-    }
+      form.supplier_name = "";
+      form.quantity = shortage.value >= 1 ? shortage.value : 1;
+      form.unit_cost = "";
+      form.expected_delivery_date = "";
+      form.notes = "";
+      Object.keys(errors).forEach((k) => delete errors[k]);
+      submitError.value = null;
+      submitting.value = false;
+      todayString.value = localDateString(new Date());
+    };
 
     const loadPO = async () => {
-      purchaseOrder.value = null
-      viewError.value = null
-      viewLoading.value = true
+      purchaseOrder.value = null;
+      viewError.value = null;
+      viewLoading.value = true;
       try {
-        purchaseOrder.value = await api.getPurchaseOrderByBacklogItem(props.backlogItem.id)
+        purchaseOrder.value = await api.getPurchaseOrderByBacklogItem(
+          props.backlogItem.id,
+        );
       } catch (err) {
-        console.error('Failed to load purchase order:', err)
-        viewError.value = err.response?.data?.detail && typeof err.response.data.detail === 'string'
-          ? err.response.data.detail
-          : t('purchaseOrder.loadFailed')
+        console.error("Failed to load purchase order:", err);
+        viewError.value =
+          err.response?.data?.detail &&
+          typeof err.response.data.detail === "string"
+            ? err.response.data.detail
+            : t("purchaseOrder.loadFailed");
       } finally {
-        viewLoading.value = false
+        viewLoading.value = false;
       }
-    }
+    };
 
     watch(
       () => [props.isOpen, props.backlogItem, props.mode],
       ([open, item, mode]) => {
-        if (!open || !item) return
-        if (mode === 'view') {
-          loadPO()
+        if (!open || !item) return;
+        if (mode === "view") {
+          loadPO();
         } else {
-          resetForm()
+          resetForm();
         }
       },
-      { immediate: true }
-    )
+      { immediate: true },
+    );
 
     const validate = () => {
-      Object.keys(errors).forEach((k) => delete errors[k])
-      if (!form.supplier_name) errors.supplier_name = t('purchaseOrder.errors.supplierRequired')
-      const q = Number(form.quantity)
-      if (form.quantity === '' || !Number.isInteger(q) || q < 1) {
-        errors.quantity = t('purchaseOrder.errors.quantityInvalid')
+      Object.keys(errors).forEach((k) => delete errors[k]);
+      if (!form.supplier_name)
+        errors.supplier_name = t("purchaseOrder.errors.supplierRequired");
+      const q = Number(form.quantity);
+      if (form.quantity === "" || !Number.isInteger(q) || q < 1) {
+        errors.quantity = t("purchaseOrder.errors.quantityInvalid");
       }
-      const c = Number(form.unit_cost)
-      if (form.unit_cost === '' || !Number.isFinite(c) || c <= 0) {
-        errors.unit_cost = t('purchaseOrder.errors.unitCostInvalid')
+      const c = Number(form.unit_cost);
+      if (form.unit_cost === "" || !Number.isFinite(c) || c <= 0) {
+        errors.unit_cost = t("purchaseOrder.errors.unitCostInvalid");
       }
       if (!form.expected_delivery_date) {
-        errors.expected_delivery_date = t('purchaseOrder.errors.dateRequired')
+        errors.expected_delivery_date = t("purchaseOrder.errors.dateRequired");
       } else {
-        const d = new Date(`${form.expected_delivery_date}T00:00:00`)
-        if (isNaN(d.getTime()) || form.expected_delivery_date < localDateString(new Date())) {
-          errors.expected_delivery_date = t('purchaseOrder.errors.datePast')
+        const d = new Date(`${form.expected_delivery_date}T00:00:00`);
+        if (
+          isNaN(d.getTime()) ||
+          form.expected_delivery_date < localDateString(new Date())
+        ) {
+          errors.expected_delivery_date = t("purchaseOrder.errors.datePast");
         }
       }
-      return Object.keys(errors).length === 0
-    }
+      return Object.keys(errors).length === 0;
+    };
 
     const extractError = (err) => {
-      const detail = err.response?.data?.detail
-      if (typeof detail === 'string') return detail
+      const detail = err.response?.data?.detail;
+      if (typeof detail === "string") return detail;
       if (Array.isArray(detail)) {
-        return detail.map((d) => d.msg).filter(Boolean).join('; ') || t('purchaseOrder.createFailed')
+        return (
+          detail
+            .map((d) => d.msg)
+            .filter(Boolean)
+            .join("; ") || t("purchaseOrder.createFailed")
+        );
       }
-      return t('purchaseOrder.createFailed')
-    }
+      return t("purchaseOrder.createFailed");
+    };
 
     const submit = async () => {
-      if (submitting.value || !validate()) return
-      submitting.value = true
-      submitError.value = null
+      if (submitting.value || !validate()) return;
+      submitting.value = true;
+      submitError.value = null;
       try {
         const po = await api.createPurchaseOrder({
           backlog_item_id: props.backlogItem.id,
@@ -265,18 +399,18 @@ export default {
           quantity: Number(form.quantity),
           unit_cost: Number(form.unit_cost),
           expected_delivery_date: form.expected_delivery_date,
-          notes: form.notes.trim() || null
-        })
-        emit('po-created', po)
+          notes: form.notes.trim() || null,
+        });
+        emit("po-created", po);
       } catch (err) {
-        console.error('Failed to create purchase order:', err)
-        submitError.value = extractError(err)
+        console.error("Failed to create purchase order:", err);
+        submitError.value = extractError(err);
       } finally {
-        submitting.value = false
+        submitting.value = false;
       }
-    }
+    };
 
-    const close = () => emit('close')
+    const close = () => emit("close");
 
     return {
       t,
@@ -294,10 +428,10 @@ export default {
       formatMoney,
       formatDate,
       submit,
-      close
-    }
-  }
-}
+      close,
+    };
+  },
+};
 </script>
 
 <style scoped>
@@ -383,7 +517,7 @@ export default {
 }
 
 .mono {
-  font-family: 'Monaco', 'Courier New', monospace;
+  font-family: "Monaco", "Courier New", monospace;
 }
 
 .po-form,
