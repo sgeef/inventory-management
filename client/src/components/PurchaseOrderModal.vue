@@ -1,39 +1,17 @@
 <template>
-  <Teleport to="body">
-    <Transition name="modal">
-      <div v-if="isOpen && backlogItem" class="modal-overlay" @click="close">
-        <div
-          class="modal-container"
-          role="dialog"
-          aria-modal="true"
-          @click.stop
-        >
-          <div class="modal-header">
-            <h3 class="modal-title">
-              {{
+  <BaseModal
+  :is-open="Boolean(isOpen && backlogItem)"
+  max-width="640px"
+  container-class="po-modal"
+    @close="close"
+  >
+    <template #title>{{
                 mode === "view"
                   ? t("purchaseOrder.viewTitle")
                   : t("purchaseOrder.createTitle")
-              }}
-            </h3>
-            <button
-              class="close-button"
-              type="button"
-              :aria-label="t('common.close')"
-              @click="close"
-            >
-              <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-                <path
-                  d="M15 5L5 15M5 5L15 15"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  stroke-linecap="round"
-                />
-              </svg>
-            </button>
-          </div>
+              }}</template>
 
-          <div class="modal-body">
+
             <div class="item-summary">
               <div class="item-name">
                 {{ translateProductName(backlogItem.item_name) }}
@@ -203,9 +181,9 @@
                 {{ submitError }}
               </div>
             </form>
-          </div>
 
-          <div class="modal-footer">
+    <template #footer>
+
             <button type="button" class="btn-secondary" @click="close">
               {{ t("common.close") }}
             </button>
@@ -222,14 +200,12 @@
                   : t("purchaseOrder.submit")
               }}
             </button>
-          </div>
-        </div>
-      </div>
-    </Transition>
-  </Teleport>
+    </template>
+  </BaseModal>
 </template>
 
 <script>
+import BaseModal from "./BaseModal.vue"
 import { ref, reactive, computed, watch } from "vue";
 import { api } from "../api";
 import { useI18n } from "../composables/useI18n";
@@ -241,6 +217,7 @@ const localDateString = (d) =>
 
 export default {
   name: "PurchaseOrderModal",
+  components: { BaseModal },
   props: {
     isOpen: { type: Boolean, default: false },
     backlogItem: { type: Object, default: null },
@@ -429,64 +406,12 @@ export default {
 </script>
 
 <style scoped>
-.modal-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 2000;
-  padding: 1rem;
-}
-
-.modal-container {
-  background: white;
-  border-radius: 12px;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.15);
-  max-width: 640px;
-  width: 100%;
-  max-height: 90vh;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-}
-
-.modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 1.5rem;
-  border-bottom: 1px solid #e2e8f0;
-}
-
-.modal-title {
-  font-size: 1.25rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.close-button {
-  background: none;
-  border: none;
-  color: #64748b;
-  cursor: pointer;
-  padding: 0.5rem;
-  display: flex;
-  border-radius: 6px;
-  transition: all 0.15s ease;
-}
-
-.close-button:hover {
-  background: #f1f5f9;
-  color: #0f172a;
-}
-
-.modal-body {
-  flex: 1;
-  overflow-y: auto;
+:global(.po-modal .modal-body) {
   padding: 1.5rem 2rem;
+}
+
+:global(.po-modal .modal-footer) {
+  padding: 1.25rem 1.5rem;
 }
 
 .item-summary {
@@ -553,7 +478,6 @@ export default {
 
 .form-field input:focus,
 .form-field textarea:focus {
-  outline: none;
   border-color: #2563eb;
   box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
@@ -612,14 +536,6 @@ export default {
   font-weight: 600;
 }
 
-.modal-footer {
-  padding: 1.25rem 1.5rem;
-  border-top: 1px solid #e2e8f0;
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-}
-
 .btn-secondary,
 .btn-primary {
   padding: 0.625rem 1.25rem;
@@ -655,16 +571,6 @@ export default {
 .btn-primary:disabled {
   opacity: 0.6;
   cursor: not-allowed;
-}
-
-.modal-enter-active,
-.modal-leave-active {
-  transition: opacity 0.2s ease;
-}
-
-.modal-enter-from,
-.modal-leave-to {
-  opacity: 0;
 }
 
 @media (max-width: 560px) {
