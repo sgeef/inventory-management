@@ -505,6 +505,105 @@ def delete_task(task_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     with store_lock:
         tasks.remove(_find_task(task_id))
 
+def _parse_dt(value: Optional[str]) -> Optional[datetime]:
+    """Parse an ISO date/datetime string, returning None when invalid."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _stock_level(inv_item: Optional[dict]) -> str:
+    if not inv_item:
+        return "Unknown"
+    return "In Stock" if inv_item["quantity_on_hand"] > inv_item["reorder_point"] else "Low Stock"
+
+
+def _order_stats(filtered_orders: list) -> dict:
+    """Aggregate order totals used by the dashboard charts and KPIs."""
+    status_counts = {"delivered": 0, "shipped": 0, "processing": 0, "backordered": 0}
+    orders_by_month = [0] * 12
+    total_value = 0.0
+    delivered = 0
+    on_time = 0
+    days_total = 0
+    days_count = 0
+
+    for order in filtered_orders:
+        total_value += order.get("total_value") or 0
+        status = (order.get("status") or "").lower()
+        if status in status_counts:
+            status_counts[status] += 1
+
+        order_dt = _parse_dt(order.get("order_date"))
+        if order_dt:
+            orders_by_month[order_dt.month - 1] += 1
+
+        if status == "delivered":
+            delivered += 1
+            actual = _parse_dt(order.get("actual_delivery"))
+            expected = _parse_dt(order.get("expected_delivery"))
+            if actual and expected and actual <= expected:
+                on_time += 1
+            if order_dt and actual:
+                days_total += round((actual - order_dt).total_seconds() / 86400)
+                days_count += 1
+
+    order_count = len(filtered_orders)
+    return {
+        "order_count": order_count,
+        "avg_order_value": round(total_value / order_count, 2) if order_count else 0,
+        "status_counts": status_counts,
+        "orders_by_month": orders_by_month,
+        "on_time_rate": round(on_time / delivered * 100, 2) if delivered else 0,
+        "avg_fulfillment_days": round(days_total / days_count, 2) if days_count else 0,
+    }
+
+
+def _top_products(filtered_orders: list, filtered_inventory: list, inventory_filtered: bool, limit: int = 12) -> list:
+    """Aggregate ordered products (O(1) inventory lookups) for the dashboard table."""
+    inv_by_sku = {}
+    for item in filtered_inventory:
+        inv_by_sku.setdefault(item["sku"], item)
+
+    products = {}
+    for order in filtered_orders:
+        order_date = order.get("order_date")
+        for line in order.get("items") or []:
+            sku = line["sku"]
+            inv_item = inv_by_sku.get(sku)
+            if inv_item is None and inventory_filtered:
+                continue
+            product = products.get(sku)
+            if product is None:
+                product = products[sku] = {
+                    "name": line["name"],
+                    "sku": sku,
+                    "category": inv_item["category"] if inv_item else "Unknown",
+                    "warehouse": inv_item["warehouse"] if inv_item else "Unknown",
+                    "units_ordered": 0,
+                    "revenue": 0,
+                    "stock_level": _stock_level(inv_item),
+                    "quantity_on_hand": inv_item["quantity_on_hand"] if inv_item else None,
+                    "reorder_point": inv_item["reorder_point"] if inv_item else None,
+                    "first_order_date": order_date,
+                }
+            elif order_date and (not product["first_order_date"] or order_date < product["first_order_date"]):
+                product["first_order_date"] = order_date
+            product["units_ordered"] += line["quantity"]
+            product["revenue"] += line["quantity"] * line["unit_price"]
+
+    ranked = sorted(
+        products.values(),
+        key=lambda p: (p["first_order_date"] or "9999-12-31", -p["revenue"]),
+    )
+    for p in ranked:
+        p["revenue"] = round(p["revenue"], 2)
+    return ranked[:limit]
+
+
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(
     warehouse: Optional[str] = None,
@@ -512,7 +611,11 @@ def get_dashboard_summary(
     status: Optional[str] = None,
     month: Optional[str] = None
 ):
-    """Get summary statistics for dashboard with optional filtering"""
+    """Get summary statistics for dashboard with optional filtering.
+
+    Besides the original totals, returns the order aggregates the dashboard
+    used to compute in the browser from the full order list.
+    """
     # Filter inventory
     filtered_inventory = apply_filters(inventory_items, warehouse, category)
 
@@ -525,12 +628,35 @@ def get_dashboard_summary(
     pending_orders = len([order for order in filtered_orders if order["status"] in ["Processing", "Backordered"]])
     total_backlog_items = len(backlog_items)
 
+    # Inventory value per category; with a month filter only SKUs that were ordered count
+    if not month or month == 'all':
+        category_items = filtered_inventory
+    else:
+        ordered_skus = {line["sku"] for o in filtered_orders for line in (o.get("items") or [])}
+        category_items = [i for i in filtered_inventory if i["sku"] in ordered_skus]
+    category_totals = {}
+    for item in category_items:
+        key = item["category"].lower()
+        entry = category_totals.setdefault(key, {"name": item["category"], "value": 0.0, "count": 0})
+        entry["value"] += item["quantity_on_hand"] * item["unit_cost"]
+        entry["count"] += 1
+    inventory_by_category = [
+        {**entry, "value": round(entry["value"], 2)} for entry in category_totals.values()
+    ]
+
+    inventory_filtered = bool(
+        (warehouse and warehouse != 'all') or (category and category != 'all')
+    )
+
     return {
         "total_inventory_value": round(total_inventory_value, 2),
         "low_stock_items": low_stock_items,
         "pending_orders": pending_orders,
         "total_backlog_items": total_backlog_items,
-        "total_orders_value": sum(order["total_value"] for order in filtered_orders)
+        "total_orders_value": sum(order["total_value"] for order in filtered_orders),
+        **_order_stats(filtered_orders),
+        "inventory_by_category": inventory_by_category,
+        "top_products": _top_products(filtered_orders, filtered_inventory, inventory_filtered),
     }
 
 @app.get("/api/spending/summary")

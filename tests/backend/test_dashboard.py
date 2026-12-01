@@ -171,3 +171,58 @@ class TestDashboardEndpoints:
 
         # Allow small floating point differences
         assert abs(dashboard_data["total_inventory_value"] - expected_value) < 0.01
+
+
+class TestDashboardSummaryAggregates:
+    """Additive order aggregates returned by /api/dashboard/summary."""
+
+    def test_aggregate_fields_present(self, client):
+        data = client.get("/api/dashboard/summary").json()
+        for field in [
+            "order_count", "avg_order_value", "status_counts", "orders_by_month",
+            "on_time_rate", "avg_fulfillment_days", "inventory_by_category", "top_products",
+        ]:
+            assert field in data, f"Missing field: {field}"
+        assert len(data["orders_by_month"]) == 12
+        assert set(data["status_counts"]) == {"delivered", "shipped", "processing", "backordered"}
+
+    def test_aggregates_match_orders_endpoint(self, client):
+        params = "?warehouse=Tokyo&status=Delivered"
+        summary = client.get(f"/api/dashboard/summary{params}").json()
+        orders = client.get(f"/api/orders{params}").json()
+        assert summary["order_count"] == len(orders)
+        assert sum(summary["status_counts"].values()) == len(orders)
+        assert sum(summary["orders_by_month"]) == len(orders)
+        assert summary["total_orders_value"] == pytest.approx(sum(o["total_value"] for o in orders))
+
+    def test_top_products_shape_and_limit(self, client):
+        products = client.get("/api/dashboard/summary").json()["top_products"]
+        assert 0 < len(products) <= 12
+        for p in products:
+            for field in ["name", "sku", "category", "warehouse", "units_ordered",
+                          "revenue", "stock_level", "quantity_on_hand", "reorder_point",
+                          "first_order_date"]:
+                assert field in p
+        skus = [p["sku"] for p in products]
+        assert len(skus) == len(set(skus))
+
+    def test_top_products_include_stock_numbers(self, client):
+        """Product details modal needs current stock and reorder point."""
+        products = client.get("/api/dashboard/summary").json()["top_products"]
+        known = [p for p in products if p["stock_level"] != "Unknown"]
+        assert known
+        assert all(isinstance(p["quantity_on_hand"], int) for p in known)
+        assert all(isinstance(p["reorder_point"], int) for p in known)
+
+    def test_empty_result_aggregates(self, client):
+        data = client.get("/api/dashboard/summary?month=1999-01").json()
+        assert data["order_count"] == 0
+        assert data["avg_order_value"] == 0
+        assert data["top_products"] == []
+        assert data["inventory_by_category"] == []
+        assert data["orders_by_month"] == [0] * 12
+
+    def test_inventory_by_category_total(self, client):
+        data = client.get("/api/dashboard/summary").json()
+        total = sum(c["value"] for c in data["inventory_by_category"])
+        assert total == pytest.approx(data["total_inventory_value"], abs=0.5)
