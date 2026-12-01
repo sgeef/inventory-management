@@ -11,6 +11,19 @@ uv run python main.py
 # API docs at http://localhost:8001/docs
 ```
 
+### Configuration (environment variables)
+
+- `ENABLE_DOCS` - `/docs`, `/redoc` and `/openapi.json` are **on by default** for local
+  development. Set `ENABLE_DOCS=0` (or `false`/`off`) to hide them in any shared deployment.
+- `CORS_ORIGINS` - comma-separated allowed origins (default: the local frontend on port 3000).
+- `HOST` - bind address (default `127.0.0.1`).
+
+### Dependencies
+
+Direct dependencies are pinned in `pyproject.toml` and the full tree is locked in
+`uv.lock` (committed). After changing dependencies run `uv lock` and regenerate
+`requirements.txt` with `uv export --no-dev --no-hashes --no-emit-project -o requirements.txt`.
+
 ## Development Best Practices
 
 ### API Design Principles
@@ -85,6 +98,16 @@ def get_resources(
 - Apply filters sequentially for code clarity
 - Don't mutate original data - filter on copies
 
+**Input limits:** use the `WarehouseFilter`, `CategoryFilter`, `StatusFilter` and
+`MonthFilter` annotated types for filter query params (they enforce `max_length`),
+`Path(max_length=MAX_ID_LENGTH)` for path IDs, and set `max_length` on every request
+string field. Overlong input returns 422.
+
+**Pagination:** list endpoints `/api/orders`, `/api/tasks` and `/api/restocking/orders`
+accept optional `limit` (1-1000) and `offset` (>= 0). With neither param the full list is
+returned, as before. The unpaginated total is sent in the `X-Total-Count` header. Use the
+`paginate()` helper with `LimitParam`/`OffsetParam` for new list endpoints.
+
 **Filter Implementation:**
 ```python
 def filter_data(data, warehouse=None, category=None):
@@ -103,7 +126,8 @@ def filter_data(data, warehouse=None, category=None):
 ```
 
 **Date/Time Filtering:**
-- Support both direct month match (2025-01) and quarters (Q1-2025)
+- Use `filter_by_month()`: exact year-month match on `order_date[:7]` (`2025-01`) or a
+  quarter (`Q1-2025`, any year). Partial values like `2025-1` match nothing.
 - Parse date strings safely
 - Handle missing/null dates gracefully
 - Consider timezone if adding real database
@@ -120,7 +144,7 @@ def get_item(item_id: str):
     if not item:
         raise HTTPException(
             status_code=404,
-            detail=f"Item {item_id} not found"
+            detail="Item not found"  # generic: don't echo the ID back
         )
     return item
 ```
@@ -138,6 +162,9 @@ def get_item(item_id: str):
 - Load all data from JSON files at startup
 - Data lives in memory during server runtime
 - Changes don't persist (restart reloads from files)
+- Writable stores are capped: `MAX_TASKS` (500) and `MAX_SUBMITTED_ORDERS` (500). When a
+  store is full, POST returns 429 with a clear message; existing data is never dropped.
+  Delete tasks to make room; restart the server to reset submitted restocking orders.
 - Keep JSON files well-formatted and validated
 
 **Adding New Data:**
@@ -247,7 +274,7 @@ server/
 ### Debugging
 
 **Techniques:**
-- Use FastAPI's automatic docs for quick testing
+- Use FastAPI's automatic docs for quick testing (on unless `ENABLE_DOCS=0`)
 - Print statements in endpoint functions (shows in terminal)
 - Check Pydantic validation errors in response
 - Use Python debugger (`import pdb; pdb.set_trace()`)
@@ -273,14 +300,16 @@ server/
 **Current State:**
 - No authentication (demo only)
 - CORS limited to the local frontend (override with `CORS_ORIGINS`); server binds to 127.0.0.1
-- No rate limiting
-- No input validation beyond types
+- No rate limiting; in-memory stores are capped (429 when full)
+- Request bodies, filters and path IDs have length limits; 404s don't echo IDs
+- GZip compression for responses over ~1 KB
+- API docs can be disabled with `ENABLE_DOCS=0`
 - Suitable for local development only
 
 ## Quick Reference
 
 **Start server:** `uv run python main.py`
 **API docs:** http://localhost:8001/docs
-**Run tests:** `cd ../tests && uv run pytest backend/ -v`
+**Run tests:** `uv run --with pytest --with httpx python -m pytest ../tests/backend -q` (from `server/`)
 **Add endpoint:** Define model → Add route → Write tests
 **Add filter:** Add query param → Check 'all' value → Filter data
