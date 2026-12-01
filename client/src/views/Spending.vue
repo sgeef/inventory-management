@@ -5,9 +5,7 @@
       <p>{{ t('finance.description') }}</p>
     </div>
 
-    <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <ErrorState v-else-if="error" @retry="loadData" />
-    <div v-else>
+    <DataRegion :initial-loading="initialLoading" :refreshing="refreshing" :error="error" @retry="loadData">
       <!-- Revenue & Financial KPIs -->
       <div class="stats-grid-finance">
         <div class="stat-card revenue-card">
@@ -190,7 +188,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </DataRegion>
 
     <CostDetailModal
       :is-open="showCostModal"
@@ -201,7 +199,8 @@
 </template>
 
 <script>
-import ErrorState from '../components/ErrorState.vue'
+import DataRegion from '../components/DataRegion.vue'
+import { useDataLoader } from '../composables/useDataLoader'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -212,18 +211,17 @@ import CostDetailModal from '../components/CostDetailModal.vue'
 export default {
   name: 'Spending',
   components: {
-    ErrorState,
+    DataRegion,
     CostDetailModal
   },
   setup() {
     const { t, currentCurrency } = useI18n()
-    const loading = ref(true)
-    const error = ref(null)
     const allMonthlySpending = ref([])
     const allCategorySpending = ref([])
     const allTransactions = ref([])
     const summaryData = ref({})
-    const allOrders = ref([])
+    // Per-month order count and revenue, aggregated by the server
+    const orderTotals = ref({ orders_by_month: [], revenue_by_month: [] })
 
     // Modal state
     const showCostModal = ref(false)
@@ -293,23 +291,20 @@ export default {
       }
     })
 
-    // Filtered orders based on selected period
-    const filteredOrders = computed(() => {
-      if (selectedPeriod.value === 'all') {
-        return allOrders.value
-      }
-
-      // Filter orders by selected month
-      return allOrders.value.filter(order => {
-        const orderMonth = new Date(order.order_date).toISOString().slice(0, 7)
-        return orderMonth === selectedPeriod.value
-      })
-    })
-
-    // Revenue metrics from filtered orders
+    // Revenue metrics for the selected period (from server-side monthly totals)
     const revenueMetrics = computed(() => {
-      const totalRevenue = filteredOrders.value.reduce((sum, order) => sum + (order.total_value || 0), 0)
-      const orderCount = filteredOrders.value.length
+      const counts = orderTotals.value.orders_by_month
+      const revenue = orderTotals.value.revenue_by_month
+      let totalRevenue = 0
+      let orderCount = 0
+      if (selectedPeriod.value === 'all') {
+        totalRevenue = revenue.reduce((sum, v) => sum + v, 0)
+        orderCount = counts.reduce((sum, v) => sum + v, 0)
+      } else {
+        const monthIndex = parseInt(selectedPeriod.value.split('-')[1], 10) - 1
+        totalRevenue = revenue[monthIndex] || 0
+        orderCount = counts[monthIndex] || 0
+      }
       const avgOrderValue = orderCount > 0 ? totalRevenue / orderCount : 0
 
       return {
@@ -351,12 +346,8 @@ export default {
       }))
 
       // Calculate revenue from orders
-      allOrders.value.forEach(order => {
-        const orderDate = new Date(order.order_date)
-        const monthIndex = orderDate.getMonth()
-        if (monthIndex >= 0 && monthIndex < 12) {
-          revenueByMonth[monthIndex].revenue += order.total_value || 0
-        }
+      orderTotals.value.revenue_by_month.forEach((revenue, monthIndex) => {
+        if (monthIndex < 12) revenueByMonth[monthIndex].revenue = revenue || 0
       })
 
       // Add costs from spending data
@@ -378,30 +369,27 @@ export default {
       return Math.ceil(max / 1000) // Return in K
     })
 
-    const loadData = async () => {
-      error.value = null
-      try {
-        loading.value = true
-        const [summaryRes, monthlyRes, categoryRes, transactionsRes, ordersRes] = await Promise.all([
-          api.getSpendingSummary(),
-          api.getMonthlySpending(),
-          api.getCategorySpending(),
-          api.getTransactions(),
-          api.getOrders()
-        ])
-
+    // Spending data isn't server-filtered, so it loads once; the period filter
+    // is applied client-side by the computed properties above.
+    const { load: loadData, error, initialLoading, refreshing } = useDataLoader(
+      () => Promise.all([
+        api.getSpendingSummary(),
+        api.getMonthlySpending(),
+        api.getCategorySpending(),
+        api.getTransactions(),
+        api.getDashboardSummary()
+      ]),
+      ([summaryRes, monthlyRes, categoryRes, transactionsRes, dashboardRes]) => {
         summaryData.value = summaryRes
         allMonthlySpending.value = monthlyRes
         allCategorySpending.value = categoryRes
         allTransactions.value = transactionsRes
-        allOrders.value = ordersRes
-      } catch (err) {
-        console.error('Failed to load spending data:', err)
-        error.value = true
-      } finally {
-        loading.value = false
+        orderTotals.value = {
+          orders_by_month: dashboardRes.orders_by_month || [],
+          revenue_by_month: dashboardRes.revenue_by_month || []
+        }
       }
-    }
+    )
 
     // Watch for period filter changes
     watch([selectedPeriod], () => {
@@ -495,7 +483,8 @@ export default {
     return {
       loadData,
       t,
-      loading,
+      initialLoading,
+      refreshing,
       error,
       summary,
       monthlySpending,

@@ -5,25 +5,23 @@
       <p>{{ t('demand.description') }}</p>
     </div>
 
-    <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <ErrorState v-else-if="error" @retry="loadForecasts" />
-    <div v-else>
+    <DataRegion :initial-loading="initialLoading" :refreshing="refreshing" :error="error" @retry="loadForecasts">
       <div class="demand-trend-cards">
         <div class="trend-card increasing-card">
           <div class="trend-header">
             <div class="trend-icon">↑</div>
             <div>
               <div class="trend-label">{{ t('demand.increasingDemand') }}</div>
-              <div class="trend-count">{{ t('demand.itemsCount', { count: getForecastsByTrend('increasing').length }) }}</div>
+              <div class="trend-count">{{ t('demand.itemsCount', { count: trendGroups.increasing.items.length }) }}</div>
             </div>
           </div>
           <div class="trend-items">
-            <div v-for="item in getForecastsByTrend('increasing').slice(0, 5)" :key="item.id" class="trend-item">
+            <div v-for="item in trendGroups.increasing.top" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change">+{{ getChangePercent(item) }}%</span>
+              <span class="item-change">{{ item.changePercent }}%</span>
             </div>
-            <div v-if="getForecastsByTrend('increasing').length > 5" class="more-items">
-              +{{ getForecastsByTrend('increasing').length - 5 }} {{ t('demand.more') }}
+            <div v-if="trendGroups.increasing.items.length > 5" class="more-items">
+              +{{ trendGroups.increasing.items.length - 5 }} {{ t('demand.more') }}
             </div>
           </div>
         </div>
@@ -33,16 +31,16 @@
             <div class="trend-icon">→</div>
             <div>
               <div class="trend-label">{{ t('demand.stableDemand') }}</div>
-              <div class="trend-count">{{ t('demand.itemsCount', { count: getForecastsByTrend('stable').length }) }}</div>
+              <div class="trend-count">{{ t('demand.itemsCount', { count: trendGroups.stable.items.length }) }}</div>
             </div>
           </div>
           <div class="trend-items">
-            <div v-for="item in getForecastsByTrend('stable').slice(0, 5)" :key="item.id" class="trend-item">
+            <div v-for="item in trendGroups.stable.top" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change neutral">{{ getChangePercent(item) }}%</span>
+              <span class="item-change neutral">{{ item.changePercent }}%</span>
             </div>
-            <div v-if="getForecastsByTrend('stable').length > 5" class="more-items">
-              +{{ getForecastsByTrend('stable').length - 5 }} {{ t('demand.more') }}
+            <div v-if="trendGroups.stable.items.length > 5" class="more-items">
+              +{{ trendGroups.stable.items.length - 5 }} {{ t('demand.more') }}
             </div>
           </div>
         </div>
@@ -52,16 +50,16 @@
             <div class="trend-icon">↓</div>
             <div>
               <div class="trend-label">{{ t('demand.decreasingDemand') }}</div>
-              <div class="trend-count">{{ t('demand.itemsCount', { count: getForecastsByTrend('decreasing').length }) }}</div>
+              <div class="trend-count">{{ t('demand.itemsCount', { count: trendGroups.decreasing.items.length }) }}</div>
             </div>
           </div>
           <div class="trend-items">
-            <div v-for="item in getForecastsByTrend('decreasing').slice(0, 5)" :key="item.id" class="trend-item">
+            <div v-for="item in trendGroups.decreasing.top" :key="item.id" class="trend-item">
               <span class="item-name">{{ item.item_name }}</span>
-              <span class="item-change">{{ getChangePercent(item) }}%</span>
+              <span class="item-change">{{ item.changePercent }}%</span>
             </div>
-            <div v-if="getForecastsByTrend('decreasing').length > 5" class="more-items">
-              +{{ getForecastsByTrend('decreasing').length - 5 }} {{ t('demand.more') }}
+            <div v-if="trendGroups.decreasing.items.length > 5" class="more-items">
+              +{{ trendGroups.decreasing.items.length - 5 }} {{ t('demand.more') }}
             </div>
           </div>
         </div>
@@ -85,14 +83,14 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="forecast in forecasts" :key="forecast.id">
+              <tr v-for="forecast in forecastRows" :key="forecast.id">
                 <td><strong>{{ forecast.item_sku }}</strong></td>
                 <td>{{ forecast.item_name }}</td>
                 <td>{{ forecast.current_demand }}</td>
                 <td><strong>{{ forecast.forecasted_demand }}</strong></td>
                 <td>
-                  <span :style="{ color: getChangeColor(forecast) }">
-                    {{ getChangePercent(forecast) }}%
+                  <span :style="{ color: forecast.changeColor }">
+                    {{ forecast.changePercent }}%
                   </span>
                 </td>
                 <td>
@@ -100,32 +98,34 @@
                     {{ t(`trends.${forecast.trend}`) }}
                   </span>
                 </td>
-                <td>{{ translatePeriod(forecast.period) }}</td>
+                <td>{{ forecast.periodLabel }}</td>
               </tr>
             </tbody>
           </table>
+          <div v-if="forecastRows.length === 0" class="empty-state">
+            <p>{{ t('emptyState.demandFilters') }}</p>
+          </div>
         </div>
       </div>
-    </div>
+    </DataRegion>
   </div>
 </template>
 
 <script>
-import ErrorState from '../components/ErrorState.vue'
-import { ref, onMounted, watch, computed } from 'vue'
+import DataRegion from '../components/DataRegion.vue'
+import { ref, shallowRef, onMounted, watch, computed } from 'vue'
+import { useDataLoader } from '../composables/useDataLoader'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 
 export default {
   name: 'Demand',
-  components: { ErrorState },
+  components: { DataRegion },
   setup() {
-    const { t } = useI18n()
-    const loading = ref(true)
-    const error = ref(null)
-    const allForecasts = ref([])
-    const inventoryItems = ref([])
+    const { t, currentLocale } = useI18n()
+    const allForecasts = shallowRef([])
+    const inventoryItems = shallowRef([])
 
     // Use shared filters
     const { selectedLocation, selectedCategory, getCurrentFilters } = useFilters()
@@ -141,38 +141,32 @@ export default {
       return allForecasts.value.filter(f => validSkus.has(f.item_sku))
     })
 
-    const loadForecasts = async () => {
-      error.value = null
-      try {
-        loading.value = true
+    // Forecasts take no filters, so fetch them only once; inventory follows the filters
+    let forecastsPromise = null
+    const { load: loadForecasts, error, initialLoading, refreshing } = useDataLoader(
+      () => {
         const filters = getCurrentFilters()
-
-        const [forecastsData, inventoryData] = await Promise.all([
-          api.getDemandForecasts(),
-          api.getInventory({
-            warehouse: filters.warehouse,
-            category: filters.category
+        if (!forecastsPromise) {
+          forecastsPromise = api.getDemandForecasts().catch((err) => {
+            forecastsPromise = null
+            throw err
           })
+        }
+        return Promise.all([
+          forecastsPromise,
+          api.getInventory({ warehouse: filters.warehouse, category: filters.category })
         ])
-
+      },
+      ([forecastsData, inventoryData]) => {
         allForecasts.value = forecastsData
         inventoryItems.value = inventoryData
-      } catch (err) {
-        console.error('Failed to load demand data:', err)
-        error.value = true
-      } finally {
-        loading.value = false
       }
-    }
+    )
 
     // Watch for filter changes and reload data
     watch([selectedLocation, selectedCategory], () => {
       loadForecasts()
     })
-
-    const getForecastsByTrend = (trend) => {
-      return forecasts.value.filter(f => f.trend === trend)
-    }
 
     const getChangePercent = (forecast) => {
       const change = ((forecast.forecasted_demand - forecast.current_demand) / forecast.current_demand * 100).toFixed(1)
@@ -195,7 +189,6 @@ export default {
 
     const translatePeriod = (period) => {
       // Period values like "Next 3 months", "Q1 2025", "30 days", etc.
-      const { currentLocale } = useI18n()
       if (currentLocale.value === 'ja') {
         return period
           .replace(/Next\s+/i, '次の')
@@ -211,18 +204,36 @@ export default {
       return period
     }
 
+    const forecastRows = computed(() => forecasts.value.map(f => ({
+      ...f,
+      changePercent: getChangePercent(f),
+      changeColor: getChangeColor(f),
+      periodLabel: translatePeriod(f.period)
+    })))
+
+    const trendGroups = computed(() => {
+      const groups = {
+        increasing: { items: [], top: [] },
+        stable: { items: [], top: [] },
+        decreasing: { items: [], top: [] }
+      }
+      for (const row of forecastRows.value) {
+        if (groups[row.trend]) groups[row.trend].items.push(row)
+      }
+      for (const group of Object.values(groups)) group.top = group.items.slice(0, 5)
+      return groups
+    })
+
     onMounted(loadForecasts)
 
     return {
       loadForecasts,
       t,
-      loading,
+      initialLoading,
+      refreshing,
       error,
-      forecasts,
-      getForecastsByTrend,
-      getChangePercent,
-      getChangeColor,
-      translatePeriod
+      forecastRows,
+      trendGroups
     }
   }
 }
@@ -370,5 +381,12 @@ export default {
   font-style: italic;
   text-align: center;
   padding: 0.5rem;
+}
+
+.empty-state {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.875rem;
 }
 </style>

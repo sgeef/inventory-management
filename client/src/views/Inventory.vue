@@ -5,9 +5,7 @@
       <p>{{ t('inventory.description') }}</p>
     </div>
 
-    <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <ErrorState v-else-if="error" @retry="loadInventory" />
-    <div v-else>
+    <DataRegion :initial-loading="initialLoading" :refreshing="refreshing" :error="error" @retry="loadInventory">
       <div class="card">
         <div class="card-header">
           <h3 class="card-title">{{ t('inventory.stockLevels') }} ({{ filteredItems.length }} {{ t('inventory.skus') }})</h3>
@@ -53,39 +51,45 @@
             </thead>
             <tbody>
               <tr
-                v-for="item in filteredItems"
-                :key="item.id"
+                v-for="row in rows"
+                :key="row.item.id"
                 class="clickable-row"
-                @click="showItemDetail(item)"
+                @click="showItemDetail(row.item)"
               >
                 <td>
                   <button
                     type="button"
                     class="row-action"
-                    :aria-label="t('inventory.viewDetails', { sku: item.sku })"
-                    @click.stop="showItemDetail(item)"
+                    :aria-label="t('inventory.viewDetails', { sku: row.item.sku })"
+                    @click.stop="showItemDetail(row.item)"
                   >
-                    <strong>{{ item.sku }}</strong>
+                    <strong>{{ row.item.sku }}</strong>
                   </button>
                 </td>
-                <td>{{ translateProductName(item.name) }}</td>
-                <td>{{ translateCategory(item.category) }}</td>
-                <td><strong>{{ item.quantity_on_hand }}</strong></td>
-                <td>{{ item.reorder_point }}</td>
-                <td>{{ currencySymbol }}{{ item.unit_cost.toFixed(2) }}</td>
-                <td><strong>{{ currencySymbol }}{{ (item.quantity_on_hand * item.unit_cost).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2}) }}</strong></td>
-                <td>{{ translateWarehouse(item.location) }}</td>
+                <td>{{ row.name }}</td>
+                <td>{{ row.category }}</td>
+                <td><strong>{{ row.item.quantity_on_hand }}</strong></td>
+                <td>{{ row.item.reorder_point }}</td>
+                <td>{{ currencySymbol }}{{ row.unitCost }}</td>
+                <td><strong>{{ currencySymbol }}{{ row.totalValue }}</strong></td>
+                <td>{{ row.location }}</td>
                 <td>
-                  <span :class="['badge', getStockStatusClass(item)]">
-                    {{ getStockStatus(item) }}
+                  <span :class="['badge', row.statusClass]">
+                    {{ row.statusLabel }}
                   </span>
                 </td>
               </tr>
             </tbody>
           </table>
+          <div v-if="filteredItems.length === 0" class="empty-state">
+            <p>{{ searchQuery.trim() ? t('emptyState.inventorySearch', { query: searchQuery.trim() }) : t('emptyState.inventoryFilters') }}</p>
+            <button v-if="searchQuery" type="button" class="empty-action" @click="searchQuery = ''">
+              {{ t('emptyState.clearSearch') }}
+            </button>
+          </div>
         </div>
       </div>
-    </div>
+    </DataRegion>
 
     <InventoryDetailModal
       :is-open="showItemModal"
@@ -96,8 +100,9 @@
 </template>
 
 <script>
-import ErrorState from '../components/ErrorState.vue'
+import DataRegion from '../components/DataRegion.vue'
 import { ref, onMounted, watch, computed } from 'vue'
+import { useDataLoader } from '../composables/useDataLoader'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
@@ -106,7 +111,7 @@ import InventoryDetailModal from '../components/InventoryDetailModal.vue'
 export default {
   name: 'Inventory',
   components: {
-    ErrorState,
+    DataRegion,
     InventoryDetailModal
   },
   setup() {
@@ -116,8 +121,6 @@ export default {
       return currentCurrency.value === 'JPY' ? '¥' : '$'
     })
 
-    const loading = ref(true)
-    const error = ref(null)
     const items = ref([])
     const searchQuery = ref('')
 
@@ -163,43 +166,19 @@ export default {
       })
     })
 
-    const loadInventory = async () => {
-      error.value = null
-      try {
-        loading.value = true
+    // Inventory doesn't support month/status filters, only warehouse and category
+    const { load: loadInventory, error, initialLoading, refreshing } = useDataLoader(
+      () => {
         const filters = getCurrentFilters()
-        // Inventory doesn't support month/status filters, only warehouse and category
-        items.value = await api.getInventory({
-          warehouse: filters.warehouse,
-          category: filters.category
-        })
-      } catch (err) {
-        console.error('Failed to load inventory data:', err)
-        error.value = true
-      } finally {
-        loading.value = false
-      }
-    }
+        return api.getInventory({ warehouse: filters.warehouse, category: filters.category })
+      },
+      (result) => { items.value = result }
+    )
 
     // Watch for filter changes and reload data
     watch([selectedLocation, selectedCategory], () => {
       loadInventory()
     })
-
-    const getStockStatus = (item) => {
-      const key = getStockStatusKey(item)
-      return t(`status.${key}`)
-    }
-
-    const getStockStatusClass = (item) => {
-      if (item.quantity_on_hand <= item.reorder_point) {
-        return 'danger'
-      } else if (item.quantity_on_hand <= item.reorder_point * 1.5) {
-        return 'warning'
-      } else {
-        return 'success'
-      }
-    }
 
     const translateCategory = (category) => {
       const categoryMap = {
@@ -212,6 +191,20 @@ export default {
       return categoryMap[category] || category
     }
 
+    const rows = computed(() => filteredItems.value.map(item => {
+      const key = getStockStatusKey(item)
+      return {
+        item,
+        name: translateProductName(item.name),
+        category: translateCategory(item.category),
+        location: translateWarehouse(item.location),
+        unitCost: item.unit_cost.toFixed(2),
+        totalValue: (item.quantity_on_hand * item.unit_cost).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+        statusLabel: t(`status.${key}`),
+        statusClass: key === 'lowStock' ? 'danger' : key === 'adequate' ? 'warning' : 'success'
+      }
+    }))
+
     const showItemDetail = (item) => {
       selectedItem.value = item
       showItemModal.value = true
@@ -222,20 +215,18 @@ export default {
     return {
       loadInventory,
       t,
-      loading,
+      initialLoading,
+      refreshing,
       error,
       items,
       searchQuery,
       filteredItems,
-      getStockStatus,
-      getStockStatusClass,
+      rows,
       translateCategory,
       showItemModal,
       selectedItem,
       showItemDetail,
       currencySymbol,
-      translateProductName,
-      translateWarehouse
     }
   }
 }
@@ -351,5 +342,27 @@ export default {
 
 .clickable-row:hover {
   background: #eff6ff !important;
+}
+
+.empty-state {
+  padding: 2.5rem 1.5rem;
+  text-align: center;
+  color: #64748b;
+  font-size: 0.875rem;
+}
+
+.empty-action {
+  margin-top: 0.75rem;
+  padding: 0.375rem 0.875rem;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 0.813rem;
+  cursor: pointer;
+}
+
+.empty-action:hover {
+  background: #f1f5f9;
 }
 </style>

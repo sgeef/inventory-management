@@ -46,12 +46,12 @@
 
               <div class="info-item">
                 <div class="info-label">Current Stock</div>
-                <div class="info-value">{{ product.quantityOnHand }} units</div>
+                <div class="info-value">{{ unitsLabel(product.quantityOnHand) }}</div>
               </div>
 
               <div class="info-item">
                 <div class="info-label">Reorder Point</div>
-                <div class="info-value">{{ product.reorderPoint }} units</div>
+                <div class="info-value">{{ unitsLabel(product.reorderPoint) }}</div>
               </div>
 
               <div class="info-item">
@@ -113,6 +113,9 @@ const formatDate = (dateString) => {
     day: 'numeric'
   })
 }
+
+// Stock figures are missing for products no longer in the (filtered) inventory
+const unitsLabel = (value) => (value === null || value === undefined ? 'N/A' : `${value} units`)
 
 const getStockBadgeClass = (stockLevel) => {
   if (stockLevel === 'In Stock') return 'success'
