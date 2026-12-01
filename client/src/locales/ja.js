@@ -8,6 +8,8 @@ export default {
     demandForecast: '需要予測',
     restocking: '補充発注',
     reports: 'レポート',
+    menu: 'メニュー',
+    primary: 'メインナビゲーション',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -84,6 +86,7 @@ export default {
     stockLevels: '在庫レベル',
     skus: 'SKU',
     searchPlaceholder: '品目名で検索...',
+    searchLabel: '在庫を検索',
     clearSearch: '検索をクリア',
     totalItems: '総品目数',
     totalValue: '総価値',
@@ -259,7 +262,8 @@ export default {
     category: 'カテゴリ',
     orderStatus: '注文ステータス',
     all: 'すべて',
-    allMonths: 'すべての月'
+    allMonths: 'すべての月',
+    reset: 'すべてのフィルタをリセット'
   },
 
   // Statuses
@@ -341,6 +345,34 @@ export default {
       totalOrders: '総注文数（年初来）',
       bestQuarter: '最高業績の四半期'
     }
+  },
+
+  // ページタイトル (document.title)
+  pageTitle: {
+    app: '在庫管理'
+  },
+
+  // バックログ
+  backlog: {
+    title: 'バックログ管理',
+    description: '在庫不足の追跡と解消',
+    loading: 'バックログを読み込み中...',
+    highPriority: '優先度: 高',
+    mediumPriority: '優先度: 中',
+    lowPriority: '優先度: 低',
+    totalItems: 'バックログ総数',
+    itemsTitle: 'バックログ項目',
+    empty: 'バックログはありません - すべての注文を出荷できます',
+    orderId: '注文ID',
+    sku: 'SKU',
+    itemName: '品名',
+    quantityNeeded: '必要数量',
+    quantityAvailable: '在庫数量',
+    shortage: '不足数',
+    daysDelayed: '遅延日数',
+    priority: '優先度',
+    unitsShort: '{count}個不足',
+    days: '{count}日'
   },
 
   // Months
@@ -455,7 +487,25 @@ export default {
     search: '検索',
     filter: 'フィルター',
     export: 'エクスポート',
-    items: '件'
+    items: '件',
+    updating: '更新中...'
+  },
+
+  // Toasts
+  toast: {
+    dismiss: '通知を閉じる',
+    taskAddFailed: 'タスクを追加できませんでした。もう一度お試しください。',
+    taskDeleteFailed: 'タスクを削除できませんでした。もう一度お試しください。',
+    taskToggleFailed: 'タスクを更新できませんでした。もう一度お試しください。',
+    poCreated: '{order} の発注書 {id} を作成しました。'
+  },
+
+  // Empty states
+  emptyState: {
+    inventoryFilters: '現在のフィルターに一致する在庫品目がありません。',
+    inventorySearch: '「{query}」に一致する在庫品目がありません。',
+    demandFilters: '現在のフィルターに一致する需要予測がありません。',
+    clearSearch: '検索をクリア'
   },
 
   // Product Names
@@ -510,5 +560,12 @@ export default {
     'Premier Industries': 'プレミア工業',
     'Stellar Components Ltd': 'ステラコンポーネンツ',
     'Dynamic Systems Ltd': 'ダイナミックシステムズ'
+  },
+
+  // Chart text alternatives
+  chartA11y: {
+    status: 'ステータス',
+    orders: '注文数',
+    month: '月'
   }
 }

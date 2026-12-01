@@ -8,6 +8,8 @@ export default {
     demandForecast: 'Demand Forecast',
     restocking: 'Restocking',
     reports: 'Reports',
+    menu: 'Menu',
+    primary: 'Main navigation',
     companyName: 'Catalyst Components',
     subtitle: 'Inventory Management System'
   },
@@ -84,6 +86,7 @@ export default {
     stockLevels: 'Stock Levels',
     skus: 'SKUs',
     searchPlaceholder: 'Search by item name...',
+    searchLabel: 'Search inventory',
     clearSearch: 'Clear search',
     totalItems: 'Total Items',
     totalValue: 'Total Value',
@@ -259,7 +262,8 @@ export default {
     category: 'Category',
     orderStatus: 'Order Status',
     all: 'All',
-    allMonths: 'All Months'
+    allMonths: 'All Months',
+    reset: 'Reset all filters'
   },
 
   // Statuses
@@ -341,6 +345,34 @@ export default {
       totalOrders: 'Total Orders (YTD)',
       bestQuarter: 'Best Performing Quarter'
     }
+  },
+
+  // Page titles (document.title)
+  pageTitle: {
+    app: 'Inventory'
+  },
+
+  // Backlog
+  backlog: {
+    title: 'Backlog Management',
+    description: 'Track and resolve inventory shortages',
+    loading: 'Loading backlog...',
+    highPriority: 'High Priority',
+    mediumPriority: 'Medium Priority',
+    lowPriority: 'Low Priority',
+    totalItems: 'Total Backlog Items',
+    itemsTitle: 'Backlog Items',
+    empty: 'No backlog items - all orders can be fulfilled!',
+    orderId: 'Order ID',
+    sku: 'SKU',
+    itemName: 'Item Name',
+    quantityNeeded: 'Quantity Needed',
+    quantityAvailable: 'Quantity Available',
+    shortage: 'Shortage',
+    daysDelayed: 'Days Delayed',
+    priority: 'Priority',
+    unitsShort: '{count} units short',
+    days: '{count} days'
   },
 
   // Months
@@ -455,6 +487,31 @@ export default {
     search: 'Search',
     filter: 'Filter',
     export: 'Export',
-    items: 'items'
+    items: 'items',
+    updating: 'Updating...'
+  },
+
+  // Toasts
+  toast: {
+    dismiss: 'Dismiss notification',
+    taskAddFailed: 'Could not add the task. Please try again.',
+    taskDeleteFailed: 'Could not delete the task. Please try again.',
+    taskToggleFailed: 'Could not update the task. Please try again.',
+    poCreated: 'Purchase order {id} created for {order}.'
+  },
+
+  // Empty states
+  emptyState: {
+    inventoryFilters: 'No inventory items match the current filters.',
+    inventorySearch: 'No inventory items match "{query}".',
+    demandFilters: 'No demand forecasts match the current filters.',
+    clearSearch: 'Clear search'
+  },
+
+  // Chart text alternatives
+  chartA11y: {
+    status: 'Status',
+    orders: 'Orders',
+    month: 'Month'
   }
 }

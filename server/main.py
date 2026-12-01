@@ -1,38 +1,82 @@
 import os
+import re
 import threading
 import uuid
 from datetime import date, datetime, timedelta
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Path, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
-from typing import List, Optional
+from fastapi.middleware.gzip import GZipMiddleware
+from typing import Annotated, List, Optional
 from pydantic import BaseModel, Field, field_validator
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
 
-app = FastAPI(title="Factory Inventory Management System")
 
-# Quarter mapping for date filtering
-QUARTER_MAP = {
-    'Q1-2025': ['2025-01', '2025-02', '2025-03'],
-    'Q2-2025': ['2025-04', '2025-05', '2025-06'],
-    'Q3-2025': ['2025-07', '2025-08', '2025-09'],
-    'Q4-2025': ['2025-10', '2025-11', '2025-12']
-}
+def docs_enabled() -> bool:
+    """Interactive API docs (/docs, /redoc, /openapi.json) are on unless ENABLE_DOCS is falsy.
+
+    Enabled by default for local development. Set ENABLE_DOCS=0 for any shared deployment.
+    """
+    return os.environ.get("ENABLE_DOCS", "1").strip().lower() not in ("0", "false", "no", "off", "")
+
+
+_DOCS = docs_enabled()
+app = FastAPI(
+    title="Factory Inventory Management System",
+    docs_url="/docs" if _DOCS else None,
+    redoc_url="/redoc" if _DOCS else None,
+    openapi_url="/openapi.json" if _DOCS else None,
+)
+
+# Compress larger JSON responses (orders, inventory, etc.)
+app.add_middleware(GZipMiddleware, minimum_size=1000)
+
+# Input size limits for query filters and path IDs
+MAX_FILTER_LENGTH = 100
+MAX_MONTH_LENGTH = 20
+MAX_ID_LENGTH = 64
+
+WarehouseFilter = Annotated[Optional[str], Query(max_length=MAX_FILTER_LENGTH)]
+CategoryFilter = Annotated[Optional[str], Query(max_length=MAX_FILTER_LENGTH)]
+StatusFilter = Annotated[Optional[str], Query(max_length=MAX_FILTER_LENGTH)]
+MonthFilter = Annotated[Optional[str], Query(max_length=MAX_MONTH_LENGTH)]
+
+# Pagination: optional, and omitting both params returns the full list (backwards compatible)
+MAX_PAGE_LIMIT = 1000
+LimitParam = Annotated[Optional[int], Query(ge=1, le=MAX_PAGE_LIMIT)]
+OffsetParam = Annotated[int, Query(ge=0)]
+
+
+def paginate(items: list, limit: Optional[int], offset: int, response: Optional[Response] = None) -> list:
+    """Slice items by offset/limit. Sets X-Total-Count to the unpaginated length."""
+    if response is not None:
+        response.headers["X-Total-Count"] = str(len(items))
+    if limit is None:
+        return items[offset:] if offset else items
+    return items[offset:offset + limit]
+
+
+QUARTER_RE = re.compile(r"^Q([1-4])-(\d{4})$")
+
+
+def _months_for(month: str) -> Optional[set]:
+    """Return the set of YYYY-MM values a month/quarter filter selects."""
+    quarter = QUARTER_RE.match(month)
+    if quarter:
+        q, year = int(quarter.group(1)), quarter.group(2)
+        return {f"{year}-{m:02d}" for m in range(3 * q - 2, 3 * q + 1)}
+    return {month}
+
 
 def filter_by_month(items: list, month: Optional[str]) -> list:
-    """Filter items by month/quarter based on order_date field"""
+    """Filter items by exact year-month (YYYY-MM) or quarter (Qn-YYYY) on order_date.
+
+    Matching is exact on order_date[:7], so "2025-1" matches nothing rather than
+    October to December. Unrecognised values match no items.
+    """
     if not month or month == 'all':
         return items
-
-    if month.startswith('Q'):
-        # Handle quarters
-        if month in QUARTER_MAP:
-            months = QUARTER_MAP[month]
-            return [item for item in items if any(m in item.get('order_date', '') for m in months)]
-    else:
-        # Direct month match
-        return [item for item in items if month in item.get('order_date', '')]
-
-    return items
+    months = _months_for(month)
+    return [item for item in items if (item.get('order_date') or '')[:7] in months]
 
 def apply_filters(items: list, warehouse: Optional[str] = None, category: Optional[str] = None,
                  status: Optional[str] = None) -> list:
@@ -65,6 +109,7 @@ app.add_middleware(
     allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Total-Count"],
 )
 
 # Data models
@@ -138,7 +183,7 @@ class PurchaseOrder(BaseModel):
     notes: Optional[str] = None
 
 class CreatePurchaseOrderRequest(BaseModel):
-    backlog_item_id: str = Field(min_length=1)
+    backlog_item_id: str = Field(min_length=1, max_length=MAX_ID_LENGTH)
     supplier_name: str = Field(min_length=1, max_length=200)
     quantity: int = Field(gt=0, le=1_000_000)
     unit_cost: float = Field(gt=0, le=1_000_000)
@@ -192,7 +237,12 @@ class CreateTaskRequest(BaseModel):
     def due_date_valid(cls, value: str) -> str:
         return _validate_iso_date(value)
 
-# In-memory stores (reset on server restart)
+# In-memory stores (reset on server restart).
+# Stores are capped to bound memory use. When a store is full, new writes are
+# rejected with 429 (existing data is never silently dropped).
+MAX_TASKS = 500
+MAX_SUBMITTED_ORDERS = 500
+
 tasks: List[dict] = []
 store_lock = threading.Lock()
 
@@ -293,14 +343,14 @@ def root():
 
 @app.get("/api/inventory", response_model=List[InventoryItem])
 def get_inventory(
-    warehouse: Optional[str] = None,
-    category: Optional[str] = None
+    warehouse: WarehouseFilter = None,
+    category: CategoryFilter = None
 ):
     """Get all inventory items with optional filtering"""
     return apply_filters(inventory_items, warehouse, category)
 
 @app.get("/api/inventory/{item_id}", response_model=InventoryItem)
-def get_inventory_item(item_id: str):
+def get_inventory_item(item_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     """Get a specific inventory item"""
     item = next((item for item in inventory_items if item["id"] == item_id), None)
     if not item:
@@ -309,18 +359,21 @@ def get_inventory_item(item_id: str):
 
 @app.get("/api/orders", response_model=List[Order])
 def get_orders(
-    warehouse: Optional[str] = None,
-    category: Optional[str] = None,
-    status: Optional[str] = None,
-    month: Optional[str] = None
+    response: Response,
+    warehouse: WarehouseFilter = None,
+    category: CategoryFilter = None,
+    status: StatusFilter = None,
+    month: MonthFilter = None,
+    limit: LimitParam = None,
+    offset: OffsetParam = 0,
 ):
-    """Get all orders with optional filtering"""
+    """Get all orders with optional filtering and optional limit/offset pagination"""
     filtered_orders = apply_filters(orders, warehouse, category, status)
     filtered_orders = filter_by_month(filtered_orders, month)
-    return filtered_orders
+    return paginate(filtered_orders, limit, offset, response)
 
 @app.get("/api/orders/{order_id}", response_model=Order)
-def get_order(order_id: str):
+def get_order(order_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     """Get a specific order"""
     order = next((order for order in orders if order["id"] == order_id), None)
     if not order:
@@ -346,6 +399,11 @@ def place_restock_order(request: RestockOrderRequest):
 
     now = datetime.now().replace(microsecond=0)
     with submitted_orders_lock:
+        if len(submitted_orders) >= MAX_SUBMITTED_ORDERS:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Restocking order limit reached ({MAX_SUBMITTED_ORDERS}). Restart the server to reset demo data.",
+            )
         sequence = len(submitted_orders) + 1
         order = {
             "id": str(sequence),
@@ -362,9 +420,9 @@ def place_restock_order(request: RestockOrderRequest):
     return order
 
 @app.get("/api/restocking/orders", response_model=List[SubmittedOrder])
-def get_submitted_orders():
-    """Get submitted restocking orders, newest first"""
-    return list(reversed(submitted_orders))
+def get_submitted_orders(response: Response, limit: LimitParam = None, offset: OffsetParam = 0):
+    """Get submitted restocking orders, newest first, with optional limit/offset pagination"""
+    return paginate(list(reversed(submitted_orders)), limit, offset, response)
 
 @app.get("/api/backlog", response_model=List[BacklogItem])
 def get_backlog():
@@ -384,13 +442,13 @@ def get_backlog():
 def create_purchase_order(request: CreatePurchaseOrderRequest):
     """Create a purchase order for a backlog item (one PO per backlog item)."""
     if not any(b["id"] == request.backlog_item_id for b in backlog_items):
-        raise HTTPException(status_code=404, detail=f"Backlog item {request.backlog_item_id} not found")
+        raise HTTPException(status_code=404, detail="Backlog item not found")
 
     with store_lock:
         if any(po["backlog_item_id"] == request.backlog_item_id for po in purchase_orders):
             raise HTTPException(
                 status_code=409,
-                detail=f"Backlog item {request.backlog_item_id} already has a purchase order",
+                detail="Backlog item already has a purchase order",
             )
         po = {
             "id": f"PO-{len(purchase_orders) + 1:04d}",
@@ -402,34 +460,39 @@ def create_purchase_order(request: CreatePurchaseOrderRequest):
     return po
 
 @app.get("/api/purchase-orders/{backlog_item_id}", response_model=PurchaseOrder)
-def get_purchase_order_by_backlog_item(backlog_item_id: str):
+def get_purchase_order_by_backlog_item(backlog_item_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     """Get the purchase order for a backlog item."""
     po = next((p for p in purchase_orders if p["backlog_item_id"] == backlog_item_id), None)
     if po is None:
-        raise HTTPException(status_code=404, detail=f"No purchase order for backlog item {backlog_item_id}")
+        raise HTTPException(status_code=404, detail="Purchase order not found")
     return po
 
 @app.get("/api/tasks", response_model=List[Task])
-def get_tasks():
-    """Get all tasks, newest first."""
-    return list(reversed(tasks))
+def get_tasks(response: Response, limit: LimitParam = None, offset: OffsetParam = 0):
+    """Get all tasks, newest first, with optional limit/offset pagination."""
+    return paginate(list(reversed(tasks)), limit, offset, response)
 
 @app.post("/api/tasks", response_model=Task, status_code=201)
 def create_task(request: CreateTaskRequest):
     """Create a task."""
     task = {"id": f"task-{uuid.uuid4().hex[:12]}", **request.model_dump(), "status": "pending"}
     with store_lock:
+        if len(tasks) >= MAX_TASKS:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Task limit reached ({MAX_TASKS}). Delete existing tasks before adding more.",
+            )
         tasks.append(task)
     return task
 
 def _find_task(task_id: str) -> dict:
     task = next((t for t in tasks if t["id"] == task_id), None)
     if task is None:
-        raise HTTPException(status_code=404, detail=f"Task {task_id} not found")
+        raise HTTPException(status_code=404, detail="Task not found")
     return task
 
 @app.patch("/api/tasks/{task_id}", response_model=Task)
-def toggle_task(task_id: str):
+def toggle_task(task_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     """Toggle a task between pending and completed."""
     with store_lock:
         task = _find_task(task_id)
@@ -437,10 +500,112 @@ def toggle_task(task_id: str):
         return task
 
 @app.delete("/api/tasks/{task_id}", status_code=204)
-def delete_task(task_id: str):
+def delete_task(task_id: Annotated[str, Path(max_length=MAX_ID_LENGTH)]):
     """Delete a task."""
     with store_lock:
         tasks.remove(_find_task(task_id))
+
+def _parse_dt(value: Optional[str]) -> Optional[datetime]:
+    """Parse an ISO date/datetime string, returning None when invalid."""
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _stock_level(inv_item: Optional[dict]) -> str:
+    if not inv_item:
+        return "Unknown"
+    return "In Stock" if inv_item["quantity_on_hand"] > inv_item["reorder_point"] else "Low Stock"
+
+
+def _order_stats(filtered_orders: list) -> dict:
+    """Aggregate order totals used by the dashboard charts and KPIs."""
+    status_counts = {"delivered": 0, "shipped": 0, "processing": 0, "backordered": 0}
+    orders_by_month = [0] * 12
+    revenue_by_month = [0.0] * 12
+    total_value = 0.0
+    delivered = 0
+    on_time = 0
+    days_total = 0
+    days_count = 0
+
+    for order in filtered_orders:
+        total_value += order.get("total_value") or 0
+        status = (order.get("status") or "").lower()
+        if status in status_counts:
+            status_counts[status] += 1
+
+        order_dt = _parse_dt(order.get("order_date"))
+        if order_dt:
+            orders_by_month[order_dt.month - 1] += 1
+            revenue_by_month[order_dt.month - 1] += order.get("total_value") or 0
+
+        if status == "delivered":
+            delivered += 1
+            actual = _parse_dt(order.get("actual_delivery"))
+            expected = _parse_dt(order.get("expected_delivery"))
+            if actual and expected and actual <= expected:
+                on_time += 1
+            if order_dt and actual:
+                days_total += round((actual - order_dt).total_seconds() / 86400)
+                days_count += 1
+
+    order_count = len(filtered_orders)
+    return {
+        "order_count": order_count,
+        "avg_order_value": round(total_value / order_count, 2) if order_count else 0,
+        "status_counts": status_counts,
+        "orders_by_month": orders_by_month,
+        "revenue_by_month": [round(v, 2) for v in revenue_by_month],
+        "on_time_rate": round(on_time / delivered * 100, 2) if delivered else 0,
+        "avg_fulfillment_days": round(days_total / days_count, 2) if days_count else 0,
+    }
+
+
+def _top_products(filtered_orders: list, filtered_inventory: list, inventory_filtered: bool, limit: int = 12) -> list:
+    """Aggregate ordered products (O(1) inventory lookups) for the dashboard table."""
+    inv_by_sku = {}
+    for item in filtered_inventory:
+        inv_by_sku.setdefault(item["sku"], item)
+
+    products = {}
+    for order in filtered_orders:
+        order_date = order.get("order_date")
+        for line in order.get("items") or []:
+            sku = line["sku"]
+            inv_item = inv_by_sku.get(sku)
+            if inv_item is None and inventory_filtered:
+                continue
+            product = products.get(sku)
+            if product is None:
+                product = products[sku] = {
+                    "name": line["name"],
+                    "sku": sku,
+                    "category": inv_item["category"] if inv_item else "Unknown",
+                    "warehouse": inv_item["warehouse"] if inv_item else "Unknown",
+                    "units_ordered": 0,
+                    "revenue": 0,
+                    "stock_level": _stock_level(inv_item),
+                    "quantity_on_hand": inv_item["quantity_on_hand"] if inv_item else None,
+                    "reorder_point": inv_item["reorder_point"] if inv_item else None,
+                    "first_order_date": order_date,
+                }
+            elif order_date and (not product["first_order_date"] or order_date < product["first_order_date"]):
+                product["first_order_date"] = order_date
+            product["units_ordered"] += line["quantity"]
+            product["revenue"] += line["quantity"] * line["unit_price"]
+
+    ranked = sorted(
+        products.values(),
+        key=lambda p: (p["first_order_date"] or "9999-12-31", -p["revenue"]),
+    )
+    for p in ranked:
+        p["revenue"] = round(p["revenue"], 2)
+    return ranked[:limit]
+
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(
@@ -449,7 +614,11 @@ def get_dashboard_summary(
     status: Optional[str] = None,
     month: Optional[str] = None
 ):
-    """Get summary statistics for dashboard with optional filtering"""
+    """Get summary statistics for dashboard with optional filtering.
+
+    Besides the original totals, returns the order aggregates the dashboard
+    used to compute in the browser from the full order list.
+    """
     # Filter inventory
     filtered_inventory = apply_filters(inventory_items, warehouse, category)
 
@@ -462,12 +631,35 @@ def get_dashboard_summary(
     pending_orders = len([order for order in filtered_orders if order["status"] in ["Processing", "Backordered"]])
     total_backlog_items = len(backlog_items)
 
+    # Inventory value per category; with a month filter only SKUs that were ordered count
+    if not month or month == 'all':
+        category_items = filtered_inventory
+    else:
+        ordered_skus = {line["sku"] for o in filtered_orders for line in (o.get("items") or [])}
+        category_items = [i for i in filtered_inventory if i["sku"] in ordered_skus]
+    category_totals = {}
+    for item in category_items:
+        key = item["category"].lower()
+        entry = category_totals.setdefault(key, {"name": item["category"], "value": 0.0, "count": 0})
+        entry["value"] += item["quantity_on_hand"] * item["unit_cost"]
+        entry["count"] += 1
+    inventory_by_category = [
+        {**entry, "value": round(entry["value"], 2)} for entry in category_totals.values()
+    ]
+
+    inventory_filtered = bool(
+        (warehouse and warehouse != 'all') or (category and category != 'all')
+    )
+
     return {
         "total_inventory_value": round(total_inventory_value, 2),
         "low_stock_items": low_stock_items,
         "pending_orders": pending_orders,
         "total_backlog_items": total_backlog_items,
-        "total_orders_value": sum(order["total_value"] for order in filtered_orders)
+        "total_orders_value": sum(order["total_value"] for order in filtered_orders),
+        **_order_stats(filtered_orders),
+        "inventory_by_category": inventory_by_category,
+        "top_products": _top_products(filtered_orders, filtered_inventory, inventory_filtered),
     }
 
 @app.get("/api/spending/summary")
@@ -492,10 +684,10 @@ def get_recent_transactions():
 
 @app.get("/api/reports/quarterly")
 def get_quarterly_reports(
-    warehouse: Optional[str] = None,
-    category: Optional[str] = None,
-    status: Optional[str] = None,
-    month: Optional[str] = None
+    warehouse: WarehouseFilter = None,
+    category: CategoryFilter = None,
+    status: StatusFilter = None,
+    month: MonthFilter = None
 ):
     """Get quarterly performance reports, honoring the global filters"""
     filtered_orders = apply_filters(orders, warehouse, category, status)
@@ -544,10 +736,10 @@ def get_quarterly_reports(
 
 @app.get("/api/reports/monthly-trends")
 def get_monthly_trends(
-    warehouse: Optional[str] = None,
-    category: Optional[str] = None,
-    status: Optional[str] = None,
-    month: Optional[str] = None
+    warehouse: WarehouseFilter = None,
+    category: CategoryFilter = None,
+    status: StatusFilter = None,
+    month: MonthFilter = None
 ):
     """Get month-over-month trends, honoring the global filters"""
     filtered_orders = apply_filters(orders, warehouse, category, status)

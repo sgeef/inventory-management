@@ -39,25 +39,23 @@
       </div>
     </div>
 
-    <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <ErrorState v-else-if="error" @retry="loadOrders" />
-    <div v-else>
+    <DataRegion :initial-loading="initialLoading" :refreshing="refreshing" :error="error" @retry="loadOrders">
       <div class="stats-grid">
         <div class="stat-card success">
           <div class="stat-label">{{ t('status.delivered') }}</div>
-          <div class="stat-value">{{ getOrdersByStatus('Delivered').length }}</div>
+          <div class="stat-value">{{ statusCounts.delivered }}</div>
         </div>
         <div class="stat-card info">
           <div class="stat-label">{{ t('status.shipped') }}</div>
-          <div class="stat-value">{{ getOrdersByStatus('Shipped').length }}</div>
+          <div class="stat-value">{{ statusCounts.shipped }}</div>
         </div>
         <div class="stat-card warning">
           <div class="stat-label">{{ t('status.processing') }}</div>
-          <div class="stat-value">{{ getOrdersByStatus('Processing').length }}</div>
+          <div class="stat-value">{{ statusCounts.processing }}</div>
         </div>
         <div class="stat-card danger">
           <div class="stat-label">{{ t('status.backordered') }}</div>
-          <div class="stat-value">{{ getOrdersByStatus('Backordered').length }}</div>
+          <div class="stat-value">{{ statusCounts.backordered }}</div>
         </div>
       </div>
 
@@ -79,58 +77,57 @@
               </tr>
             </thead>
             <tbody>
-              <tr v-for="order in orders" :key="order.id">
-                <td class="col-order-number"><strong>{{ order.order_number }}</strong></td>
-                <td class="col-customer">{{ translateCustomerName(order.customer) }}</td>
+              <tr v-for="row in orderRows" :key="row.order.id">
+                <td class="col-order-number"><strong>{{ row.order.order_number }}</strong></td>
+                <td class="col-customer">{{ row.customer }}</td>
                 <td class="col-items">
                   <details class="items-details">
                     <summary class="items-summary">
-                      {{ t('orders.itemsCount', { count: order.items.length }) }}
+                      {{ t('orders.itemsCount', { count: row.order.items.length }) }}
                     </summary>
                     <div class="items-dropdown">
-                      <div v-for="(item, idx) in order.items" :key="idx" class="item-entry">
-                        <span class="item-name">{{ translateProductName(item.name) }}</span>
-                        <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }} @ {{ currencySymbol }}{{ item.unit_price }}</span>
+                      <div v-for="item in row.items" :key="item.key" class="item-entry">
+                        <span class="item-name">{{ item.name }}</span>
+                        <span class="item-meta">{{ t('orders.quantity') }}: {{ item.quantity }} @ {{ currencySymbol }}{{ item.unitPrice }}</span>
                       </div>
                     </div>
                   </details>
                 </td>
                 <td class="col-status">
-                  <span :class="['badge', getOrderStatusClass(order.status)]">
-                    {{ t(`status.${order.status.toLowerCase()}`) }}
+                  <span :class="['badge', row.statusClass]">
+                    {{ row.statusLabel }}
                   </span>
                 </td>
-                <td class="col-date">{{ formatDate(order.order_date) }}</td>
-                <td class="col-date">{{ formatDate(order.expected_delivery) }}</td>
-                <td class="col-value"><strong>{{ currencySymbol }}{{ order.total_value.toLocaleString() }}</strong></td>
+                <td class="col-date">{{ row.orderDate }}</td>
+                <td class="col-date">{{ row.expectedDelivery }}</td>
+                <td class="col-value"><strong>{{ currencySymbol }}{{ row.totalValue }}</strong></td>
               </tr>
             </tbody>
           </table>
         </div>
       </div>
-    </div>
+    </DataRegion>
   </div>
 </template>
 
 <script>
-import ErrorState from '../components/ErrorState.vue'
-import { ref, onMounted, watch, computed } from 'vue'
+import DataRegion from '../components/DataRegion.vue'
+import { ref, shallowRef, onMounted, watch, computed } from 'vue'
+import { useDataLoader } from '../composables/useDataLoader'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 import { useI18n } from '../composables/useI18n'
 
 export default {
   name: 'Orders',
-  components: { ErrorState },
+  components: { DataRegion },
   setup() {
-    const { t, currentCurrency, translateProductName, translateCustomerName } = useI18n()
+    const { t, currentCurrency, currentLocale, translateProductName, translateCustomerName } = useI18n()
 
     const currencySymbol = computed(() => {
       return currentCurrency.value === 'JPY' ? '¥' : '$'
     })
-    const loading = ref(true)
-    const error = ref(null)
-    const orders = ref([])
+    const orders = shallowRef([])
     const submittedOrders = ref([])
     const submittedError = ref(null)
 
@@ -143,26 +140,13 @@ export default {
       getCurrentFilters
     } = useFilters()
 
-    const loadOrders = async () => {
-      error.value = null
-      try {
-        loading.value = true
-        const filters = getCurrentFilters()
-        const fetchedOrders = await api.getOrders(filters)
-
+    const { load: loadOrders, error, initialLoading, refreshing } = useDataLoader(
+      () => api.getOrders(getCurrentFilters()),
+      (fetchedOrders) => {
         // Sort orders by order_date (earliest first)
-        orders.value = fetchedOrders.sort((a, b) => {
-          const dateA = new Date(a.order_date)
-          const dateB = new Date(b.order_date)
-          return dateA - dateB
-        })
-      } catch (err) {
-        console.error('Failed to load orders data:', err)
-        error.value = true
-      } finally {
-        loading.value = false
+        orders.value = fetchedOrders.sort((a, b) => new Date(a.order_date) - new Date(b.order_date))
       }
-    }
+    )
 
     // Independent of global filters
     const loadSubmittedOrders = async () => {
@@ -179,9 +163,14 @@ export default {
       loadOrders()
     })
 
-    const getOrdersByStatus = (status) => {
-      return orders.value.filter(order => order.status === status)
-    }
+    const statusCounts = computed(() => {
+      const counts = { delivered: 0, shipped: 0, processing: 0, backordered: 0 }
+      for (const order of orders.value) {
+        const key = order.status.toLowerCase()
+        if (key in counts) counts[key]++
+      }
+      return counts
+    })
 
     const getOrderStatusClass = (status) => {
       const statusMap = {
@@ -196,7 +185,6 @@ export default {
     const formatMoney = (value) => Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
     const formatDate = (dateString) => {
-      const { currentLocale } = useI18n()
       const locale = currentLocale.value === 'ja' ? 'ja-JP' : 'en-US'
       const date = new Date(dateString)
       if (isNaN(date.getTime())) return dateString
@@ -207,6 +195,22 @@ export default {
       })
     }
 
+    const orderRows = computed(() => orders.value.map(order => ({
+      order,
+      customer: translateCustomerName(order.customer),
+      items: order.items.map((item, idx) => ({
+        key: `${item.sku}-${idx}`,
+        name: translateProductName(item.name),
+        quantity: item.quantity,
+        unitPrice: item.unit_price
+      })),
+      statusClass: getOrderStatusClass(order.status),
+      statusLabel: t(`status.${order.status.toLowerCase()}`),
+      orderDate: formatDate(order.order_date),
+      expectedDelivery: formatDate(order.expected_delivery),
+      totalValue: order.total_value.toLocaleString()
+    })))
+
     onMounted(() => {
       loadOrders()
       loadSubmittedOrders()
@@ -216,17 +220,16 @@ export default {
       loadOrders,
       t,
       formatMoney,
-      loading,
+      initialLoading,
+      refreshing,
       error,
       orders,
+      orderRows,
+      statusCounts,
       submittedOrders,
       submittedError,
-      getOrdersByStatus,
-      getOrderStatusClass,
       formatDate,
       currencySymbol,
-      translateProductName,
-      translateCustomerName
     }
   }
 }

@@ -4,9 +4,7 @@
       <h2>{{ t("dashboard.title") }}</h2>
     </div>
 
-    <div v-if="loading" class="loading">{{ t("common.loading") }}</div>
-    <ErrorState v-else-if="error" @retry="loadData" />
-    <div v-else>
+    <DataRegion :initial-loading="initialLoading" :refreshing="refreshing" :error="error" @retry="loadData">
       <!-- Key Performance Indicators -->
       <div class="kpi-section">
         <h3 class="section-title">{{ t("dashboard.kpi.title") }}</h3>
@@ -35,7 +33,7 @@
             <div class="kpi-value">{{ ordersData.fulfilled }}</div>
             <div class="kpi-goal">
               {{ t("dashboard.kpi.goal") }}: {{ ordersData.goal }} ({{
-                calculatePercentage(ordersData.fulfilled, ordersData.goal)
+                ordersPercent
               }}%)
             </div>
             <div class="kpi-progress-bar">
@@ -43,8 +41,7 @@
                 class="kpi-progress"
                 :style="{
                   width:
-                    calculatePercentage(ordersData.fulfilled, ordersData.goal) +
-                    '%',
+                    ordersPercent + '%',
                 }"
               ></div>
             </div>
@@ -145,7 +142,12 @@
             <div class="order-health-container">
               <!-- Left: Donut Chart -->
               <div class="order-health-chart">
-                <svg viewBox="0 0 200 200" class="donut-svg-compact">
+                <svg
+                  viewBox="0 0 200 200"
+                  class="donut-svg-compact"
+                  role="img"
+                  aria-labelledby="chart-order-status-summary"
+                >
                   <circle
                     cx="100"
                     cy="100"
@@ -161,7 +163,7 @@
                     fill="none"
                     stroke="#10b981"
                     stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.delivered)} 408`"
+                    :stroke-dasharray="`${donut.delivered} 408`"
                     stroke-dashoffset="0"
                     transform="rotate(-90 100 100)"
                   />
@@ -172,8 +174,8 @@
                     fill="none"
                     stroke="#3b82f6"
                     stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.shipped)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered)}`"
+                    :stroke-dasharray="`${donut.shipped} 408`"
+                    :stroke-dashoffset="`-${donut.delivered}`"
                     transform="rotate(-90 100 100)"
                   />
                   <circle
@@ -183,8 +185,8 @@
                     fill="none"
                     stroke="#f59e0b"
                     stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.processing)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped)}`"
+                    :stroke-dasharray="`${donut.processing} 408`"
+                    :stroke-dashoffset="`-${donut.delivered + donut.shipped}`"
                     transform="rotate(-90 100 100)"
                   />
                   <circle
@@ -194,8 +196,8 @@
                     fill="none"
                     stroke="#ef4444"
                     stroke-width="25"
-                    :stroke-dasharray="`${getCircleSegment(statusData.backordered)} 408`"
-                    :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped) + getCircleSegment(statusData.processing)}`"
+                    :stroke-dasharray="`${donut.backordered} 408`"
+                    :stroke-dashoffset="`-${donut.delivered + donut.shipped + donut.processing}`"
                     transform="rotate(-90 100 100)"
                   />
                   <text
@@ -215,22 +217,33 @@
                     {{ orderHealthMetrics.totalOrders }}
                   </text>
                 </svg>
+                <ChartDataTable
+                  id="chart-order-status-summary"
+                  :caption="t('dashboard.orderHealth.title')"
+                  :headers="[t('chartA11y.status'), t('chartA11y.orders')]"
+                  :rows="[
+                    [t('status.delivered'), statusData.delivered],
+                    [t('status.shipped'), statusData.shipped],
+                    [t('status.processing'), statusData.processing],
+                    [t('status.backordered'), statusData.backordered],
+                  ]"
+                />
                 <div class="donut-legend-compact">
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #10b981"></span
-                    >{{ t("status.delivered") }}
+                    >{{ t("status.delivered") }}: {{ statusData.delivered }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #3b82f6"></span
-                    >{{ t("status.shipped") }}
+                    >{{ t("status.shipped") }}: {{ statusData.shipped }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #f59e0b"></span
-                    >{{ t("status.processing") }}
+                    >{{ t("status.processing") }}: {{ statusData.processing }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #ef4444"></span
-                    >{{ t("status.backordered") }}
+                    >{{ t("status.backordered") }}: {{ statusData.backordered }}
                   </div>
                 </div>
               </div>
@@ -301,26 +314,19 @@
             </h3>
           </div>
           <div class="chart-content">
-            <div class="horizontal-bar-chart" v-if="categoryData.length > 0">
+            <div class="horizontal-bar-chart" v-if="categoryRows.length > 0">
               <div
-                v-for="cat in categoryData"
+                v-for="cat in categoryRows"
                 :key="cat.name"
                 class="h-bar-item"
               >
-                <div class="h-bar-label">{{ translateCategory(cat.name) }}</div>
+                <div class="h-bar-label">{{ cat.label }}</div>
                 <div class="h-bar-container">
                   <div
                     class="h-bar"
-                    :style="{
-                      width: (cat.value / maxCategoryValue) * 100 + '%',
-                      background: cat.color,
-                    }"
+                    :style="{ width: cat.widthPct + '%', background: cat.color }"
                   >
-                    <span class="h-bar-value">{{
-                      selectedCurrency === "JPY"
-                        ? formatCurrency(cat.value, selectedCurrency)
-                        : `$${(cat.value / 1000).toFixed(1)}K`
-                    }}</span>
+                    <span class="h-bar-value">{{ cat.valueLabel }}</span>
                   </div>
                 </div>
               </div>
@@ -377,64 +383,64 @@
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="item in backlogItems" :key="item.id">
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
+                <tr v-for="row in backlogRows" :key="row.item.id">
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
                     <button
                       type="button"
                       class="row-action"
-                      :aria-label="t('dashboard.inventoryShortages.viewDetails', { order: item.order_id })"
-                      @click.stop="showBacklogDetail(item)"
+                      :aria-label="t('dashboard.inventoryShortages.viewDetails', { order: row.item.order_id })"
+                      @click.stop="showBacklogDetail(row.item)"
                     >
-                      <strong>{{ item.order_id }}</strong>
+                      <strong>{{ row.item.order_id }}</strong>
                     </button>
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    <strong>{{ item.item_sku }}</strong>
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
+                    <strong>{{ row.item.item_sku }}</strong>
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    {{ translateProductName(item.item_name) }}
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
+                    {{ row.name }}
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    {{ item.quantity_needed }}
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
+                    {{ row.item.quantity_needed }}
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    {{ item.quantity_available }}
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
+                    {{ row.item.quantity_available }}
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
                     <span class="badge danger">
                       {{
-                        Math.abs(item.quantity_needed - item.quantity_available)
+                        row.shortage
                       }}
                       {{ t("dashboard.inventoryShortages.unitsShort") }}
                     </span>
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
                     <span
                       :style="{
-                        color: item.days_delayed > 7 ? '#ef4444' : '#f59e0b',
+                        color: row.item.days_delayed > 7 ? '#ef4444' : '#f59e0b',
                         fontWeight: 600,
                       }"
                     >
-                      {{ item.days_delayed }}
+                      {{ row.item.days_delayed }}
                       {{ t("dashboard.inventoryShortages.days") }}
                     </span>
                   </td>
-                  <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    <span :class="['badge', item.priority]">
-                      {{ translatePriority(item.priority) }}
+                  <td @click="showBacklogDetail(row.item)" style="cursor: pointer">
+                    <span :class="['badge', row.item.priority]">
+                      {{ row.priorityLabel }}
                     </span>
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
-                      @click.stop="openPOModal(item)"
+                      v-if="!row.item.purchase_order_id"
+                      @click.stop="openPOModal(row.item)"
                       class="po-button create"
                     >
                       {{ t("purchaseOrder.createButton") }}
                     </button>
                     <button
                       v-else
-                      @click.stop="viewPO(item)"
+                      @click.stop="viewPO(row.item)"
                       class="po-button view"
                     >
                       {{ t("purchaseOrder.viewButton") }}
@@ -466,7 +472,7 @@
               </thead>
               <tbody>
                 <tr
-                  v-for="item in topProducts"
+                  v-for="item in topProductRows"
                   :key="item.sku"
                   class="clickable-row"
                   @click="showProductDetail(item)"
@@ -475,24 +481,24 @@
                     <button
                       type="button"
                       class="row-action"
-                      :aria-label="t('dashboard.topProducts.viewDetails', { name: translateProductName(item.name) })"
+                      :aria-label="t('dashboard.topProducts.viewDetails', { name: item.displayName })"
                       @click.stop="showProductDetail(item)"
                     >
-                      <strong>{{ translateProductName(item.name) }}</strong>
+                      <strong>{{ item.displayName }}</strong>
                     </button>
                   </td>
                   <td>{{ item.sku }}</td>
-                  <td>{{ translateCategory(item.category) }}</td>
+                  <td>{{ item.categoryLabel }}</td>
                   <td>{{ item.unitsOrdered }}</td>
                   <td>
                     <strong>{{
-                      formatCurrency(item.revenue, selectedCurrency)
+                      item.revenueLabel
                     }}</strong>
                   </td>
-                  <td>{{ formatDate(item.firstOrderDate) }}</td>
+                  <td>{{ item.firstOrderLabel }}</td>
                   <td>
-                    <span :class="['badge', getStockBadge(item.stockLevel)]">
-                      {{ translateStockLevel(item.stockLevel) }}
+                    <span :class="['badge', item.stockBadge]">
+                      {{ item.stockLabel }}
                     </span>
                   </td>
                 </tr>
@@ -501,7 +507,7 @@
           </div>
         </div>
       </div>
-    </div>
+    </DataRegion>
 
     <ProductDetailModal
       :is-open="showProductModal"
@@ -526,32 +532,46 @@
 </template>
 
 <script>
-import ErrorState from "../components/ErrorState.vue";
-import { ref, onMounted, computed, watch } from "vue";
+import DataRegion from "../components/DataRegion.vue";
+import { ref, shallowRef, onMounted, computed, watch } from "vue";
 import { api } from "../api";
 import { useFilters } from "../composables/useFilters";
 import { useI18n } from "../composables/useI18n";
+import { useDataLoader } from "../composables/useDataLoader";
+import { useToast } from "../composables/useToast";
 import { formatCurrency } from "../utils/currency";
 import ProductDetailModal from "../components/ProductDetailModal.vue";
 import BacklogDetailModal from "../components/BacklogDetailModal.vue";
 import PurchaseOrderModal from "../components/PurchaseOrderModal.vue";
 
+const EMPTY_STATUS_COUNTS = {
+  delivered: 0,
+  shipped: 0,
+  processing: 0,
+  backordered: 0,
+};
+
 export default {
   name: "Dashboard",
   components: {
-    ErrorState,
+    DataRegion,
     ProductDetailModal,
     BacklogDetailModal,
     PurchaseOrderModal,
   },
   setup() {
-    const { t, currentCurrency, translateProductName, translateWarehouse } =
-      useI18n();
-    const loading = ref(true);
-    const error = ref(null);
+    const {
+      t,
+      currentCurrency,
+      currentLocale,
+      translateProductName,
+      translateWarehouse,
+    } = useI18n();
+    const toast = useToast();
     const summary = ref({});
-    const allOrders = ref([]);
-    const inventoryItems = ref([]);
+    // Large lists are replaced wholesale, never mutated in place
+    const inventoryItems = shallowRef([]);
+    const allBacklogItems = ref([]);
 
     // Modal state
     const showProductModal = ref(false);
@@ -574,6 +594,10 @@ export default {
     const ordersData = ref({ fulfilled: 187, goal: 200 });
     const fillRate = ref(96.8);
 
+    const ordersPercent = computed(() =>
+      ((ordersData.value.fulfilled / ordersData.value.goal) * 100).toFixed(2),
+    );
+
     const revenueGoal = computed(() => {
       // $800K per month, so if looking at all months (12 months), goal is 12 * 800K = 9.6M
       const monthlyGoal = 800000;
@@ -583,314 +607,38 @@ export default {
       return monthlyGoal; // $800,000 for a single month
     });
 
-    const revenueGoalDisplay = computed(() => {
-      if (revenueGoal.value >= 1000000) {
-        return `$${(revenueGoal.value / 1000000).toFixed(1)}M`;
-      }
-      return `$${(revenueGoal.value / 1000).toFixed(0)}K`;
-    });
-
-    const statusData = computed(() => {
-      const counts = {
-        delivered: 0,
-        shipped: 0,
-        processing: 0,
-        backordered: 0,
-      };
-      allOrders.value.forEach((order) => {
-        const status = order.status.toLowerCase();
-        if (counts[status] !== undefined) counts[status]++;
-      });
-      return counts;
-    });
-
-    const orderHealthMetrics = computed(() => {
-      const totalOrders = allOrders.value.length;
-      const totalValue = allOrders.value.reduce(
-        (sum, order) => sum + (order.total_value || 0),
-        0,
-      );
-      const avgOrderValue = totalOrders > 0 ? totalValue / totalOrders : 0;
-
-      // Calculate on-time delivery rate (delivered orders that arrived on or before expected date)
-      const deliveredOrders = allOrders.value.filter(
-        (o) => o.status.toLowerCase() === "delivered",
-      );
-      const onTimeDeliveries = deliveredOrders.filter((o) => {
-        if (o.actual_delivery && o.expected_delivery) {
-          return new Date(o.actual_delivery) <= new Date(o.expected_delivery);
-        }
-        return false;
-      }).length;
-      const onTimeRate =
-        deliveredOrders.length > 0
-          ? (onTimeDeliveries / deliveredOrders.length) * 100
-          : 0;
-
-      // Calculate average fulfillment speed (days from order to delivery for delivered orders)
-      let totalDays = 0;
-      let countWithDates = 0;
-      deliveredOrders.forEach((o) => {
-        if (o.order_date && o.actual_delivery) {
-          const orderDate = new Date(o.order_date);
-          const deliveryDate = new Date(o.actual_delivery);
-          const days = Math.round(
-            (deliveryDate - orderDate) / (1000 * 60 * 60 * 24),
-          );
-          totalDays += days;
-          countWithDates++;
-        }
-      });
-      const avgFulfillmentDays =
-        countWithDates > 0 ? totalDays / countWithDates : 0;
-
-      return {
-        totalOrders,
-        totalValue,
-        avgOrderValue,
-        onTimeRate,
-        avgFulfillmentDays,
-      };
-    });
-
-    const categoryData = computed(() => {
-      // Group inventory by category and calculate values
-      // Filter inventory items to only include those with orders in the selected period
-      const categoryMap = {};
-
-      // Use a single neutral slate/gray color for all categories
-      const singleColor = "#64748b"; // Neutral slate gray color
-
-      // Get SKUs from orders in the filtered time period
-      const orderedSkus = new Set();
-      allOrders.value.forEach((order) => {
-        if (order.items) {
-          order.items.forEach((item) => {
-            orderedSkus.add(item.sku);
-          });
-        }
-      });
-
-      // Only include inventory items that have orders in the selected period
-      // If no period is selected (all), include all inventory items
-      const itemsToInclude =
-        selectedPeriod.value === "all"
-          ? inventoryItems.value
-          : inventoryItems.value.filter((item) => orderedSkus.has(item.sku));
-
-      itemsToInclude.forEach((item) => {
-        const cat = item.category.toLowerCase();
-        if (!categoryMap[cat]) {
-          categoryMap[cat] = {
-            name: item.category,
-            value: 0,
-            color: singleColor,
-            category: cat,
-            count: 0,
-          };
-        }
-        categoryMap[cat].value += item.quantity_on_hand * item.unit_cost;
-        categoryMap[cat].count += 1;
-      });
-
-      return Object.values(categoryMap);
-    });
-
-    const maxCategoryValue = computed(() => {
-      if (categoryData.value.length === 0) return 1;
-      return Math.max(...categoryData.value.map((c) => c.value));
-    });
-
-    const orderTrendData = computed(() => {
-      // Group orders by month from the actual data
-      const monthNames = [
-        "Jan",
-        "Feb",
-        "Mar",
-        "Apr",
-        "May",
-        "Jun",
-        "Jul",
-        "Aug",
-        "Sep",
-        "Oct",
-        "Nov",
-        "Dec",
-      ];
-
-      // Initialize all months with 0 orders
-      const monthMap = {};
-      monthNames.forEach((month) => {
-        monthMap[month] = { month, orders: 0 };
-      });
-
-      // Count orders for each month
-      if (Array.isArray(allOrders.value)) {
-        allOrders.value.forEach((order) => {
-          if (order && order.order_date) {
-            const date = new Date(order.order_date);
-            const monthIndex = date.getMonth();
-            // Check if monthIndex is valid (0-11)
-            if (!isNaN(monthIndex) && monthIndex >= 0 && monthIndex <= 11) {
-              const monthName = monthNames[monthIndex];
-              monthMap[monthName].orders++;
-            }
-          }
-        });
-      }
-
-      // Return all months in order
-      return monthNames.map((month) => monthMap[month]);
-    });
-
-    const maxOrderCount = computed(() => {
-      if (orderTrendData.value.length === 0) return 10;
-      const max = Math.max(...orderTrendData.value.map((d) => d.orders));
-      // Round up to nearest 10 for cleaner axis, minimum 10
-      return Math.max(10, Math.ceil(max / 10) * 10);
-    });
-
-    const topProducts = computed(() => {
-      // Calculate top products from filtered order data
-      const productMap = {};
-
-      // allOrders is already filtered by API based on: month, warehouse, category, status
-      allOrders.value.forEach((order) => {
-        if (order.items) {
-          order.items.forEach((item) => {
-            const sku = item.sku;
-
-            // Find matching inventory item to get full product details
-            // Note: inventoryItems is also filtered by API based on: warehouse, category
-            const invItem = inventoryItems.value.find((i) => i.sku === sku);
-
-            // Skip products that don't match current inventory filters
-            // (e.g., if filtering by warehouse A, don't show products from warehouse B)
-            if (
-              !invItem &&
-              (selectedLocation.value !== "all" ||
-                selectedCategory.value !== "all")
-            ) {
-              return; // Skip this product as it doesn't match inventory filters
-            }
-
-            if (!productMap[sku]) {
-              productMap[sku] = {
-                name: item.name,
-                sku: sku,
-                category: invItem?.category || "Unknown",
-                warehouse: invItem?.warehouse || "Unknown",
-                unitsOrdered: 0,
-                revenue: 0,
-                stockLevel: invItem
-                  ? invItem.quantity_on_hand > invItem.reorder_point
-                    ? "In Stock"
-                    : "Low Stock"
-                  : "Unknown",
-                firstOrderDate: order.order_date,
-              };
-            } else {
-              // Update to EARLIEST order date (to show January at top when selecting All Months)
-              if (
-                order.order_date &&
-                (!productMap[sku].firstOrderDate ||
-                  order.order_date < productMap[sku].firstOrderDate)
-              ) {
-                productMap[sku].firstOrderDate = order.order_date;
-              }
-            }
-            productMap[sku].unitsOrdered += item.quantity;
-            productMap[sku].revenue += item.quantity * item.unit_price;
-          });
-        }
-      });
-
-      // Convert to array, sort by first order date (earliest first = January at top), then by revenue, and take top 12
-      return Object.values(productMap)
-        .sort((a, b) => {
-          // Sort by first order date (earliest first)
-          // This ensures products first ordered in January appear before those first ordered in December
-          const dateA = new Date(a.firstOrderDate || "9999-12-31");
-          const dateB = new Date(b.firstOrderDate || "9999-12-31");
-          if (dateA.getTime() !== dateB.getTime()) {
-            return dateA.getTime() - dateB.getTime(); // Earlier dates come first
-          }
-          // If dates are equal, sort by revenue (highest first)
-          return b.revenue - a.revenue;
-        })
-        .slice(0, 12);
-    });
-
-    const allBacklogItems = ref([]);
-
-    // Filter backlog based on inventory filters
-    const backlogItems = computed(() => {
-      if (
-        selectedLocation.value === "all" &&
-        selectedCategory.value === "all"
-      ) {
-        return allBacklogItems.value;
-      }
-
-      // Get SKUs of items that match the filters
-      const validSkus = new Set(inventoryItems.value.map((item) => item.sku));
-      return allBacklogItems.value.filter((b) => validSkus.has(b.item_sku));
-    });
-
-    const loadData = async () => {
-      error.value = null;
-      try {
-        loading.value = true;
-        const filters = getCurrentFilters();
-
-        const [summaryData, ordersData, inventoryData, backlogData] =
-          await Promise.all([
-            api.getDashboardSummary(filters),
-            api.getOrders(filters),
-            api.getInventory(filters),
-            api.getBacklog(),
-          ]);
-
-        summary.value = summaryData;
-        allOrders.value = ordersData;
-        inventoryItems.value = inventoryData;
-        allBacklogItems.value = backlogData;
-      } catch (err) {
-        console.error('Failed to load dashboard data:', err);
-        error.value = true;
-      } finally {
-        loading.value = false;
-      }
-    };
-
-    const calculatePercentage = (value, goal) => {
-      return ((value / goal) * 100).toFixed(2);
-    };
-
-    // Compute total orders once for efficiency
-    const totalOrders = computed(() => {
-      return (
-        statusData.value.delivered +
-        statusData.value.shipped +
-        statusData.value.processing +
-        statusData.value.backordered
-      );
-    });
+    // Order aggregates come from /api/dashboard/summary (computed server-side)
+    const statusData = computed(
+      () => summary.value.status_counts || EMPTY_STATUS_COUNTS,
+    );
 
     // Circumference of the r=65 donut circles in the template
     const DONUT_CIRCUMFERENCE = 2 * Math.PI * 65;
 
-    const getCircleSegment = (value) => {
-      return totalOrders.value > 0
-        ? (value / totalOrders.value) * DONUT_CIRCUMFERENCE
-        : 0;
-    };
+    const donut = computed(() => {
+      const counts = statusData.value;
+      const total =
+        counts.delivered +
+        counts.shipped +
+        counts.processing +
+        counts.backordered;
+      const segment = (value) =>
+        total > 0 ? (value / total) * DONUT_CIRCUMFERENCE : 0;
+      return {
+        delivered: segment(counts.delivered),
+        shipped: segment(counts.shipped),
+        processing: segment(counts.processing),
+        backordered: segment(counts.backordered),
+      };
+    });
 
-    const getStockBadge = (level) => {
-      if (level === "In Stock") return "success";
-      if (level === "Low Stock") return "warning";
-      return "danger";
-    };
+    const orderHealthMetrics = computed(() => ({
+      totalOrders: summary.value.order_count || 0,
+      totalValue: summary.value.total_orders_value || 0,
+      avgOrderValue: summary.value.avg_order_value || 0,
+      onTimeRate: summary.value.on_time_rate || 0,
+      avgFulfillmentDays: summary.value.avg_fulfillment_days || 0,
+    }));
 
     const translateCategory = (category) => {
       const categoryMap = {
@@ -901,6 +649,40 @@ export default {
         "Power Supplies": t("categories.powerSupplies"),
       };
       return categoryMap[category] || category;
+    };
+
+    const categoryRows = computed(() => {
+      const categories = summary.value.inventory_by_category || [];
+      const max = Math.max(1, ...categories.map((c) => c.value));
+      // Single neutral slate color for all categories
+      return categories.map((cat) => ({
+        name: cat.name,
+        label: translateCategory(cat.name),
+        widthPct: (cat.value / max) * 100,
+        color: "#64748b",
+        valueLabel:
+          currentCurrency.value === "JPY"
+            ? formatCurrency(cat.value, currentCurrency.value)
+            : `$${(cat.value / 1000).toFixed(1)}K`,
+      }));
+    });
+
+    const formatDate = (dateString) => {
+      if (!dateString) return "-";
+      const locale = currentLocale.value === "ja" ? "ja-JP" : "en-US";
+      const date = new Date(dateString);
+      if (isNaN(date.getTime())) return "-";
+      return date.toLocaleDateString(locale, {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+      });
+    };
+
+    const getStockBadge = (level) => {
+      if (level === "In Stock") return "success";
+      if (level === "Low Stock") return "warning";
+      return "danger";
     };
 
     const translateStockLevel = (stockLevel) => {
@@ -923,17 +705,93 @@ export default {
       return priorityMap[priority] || priority;
     };
 
-    const formatDate = (dateString) => {
-      if (!dateString) return "-";
-      const { currentLocale } = useI18n();
-      const locale = currentLocale.value === "ja" ? "ja-JP" : "en-US";
-      const date = new Date(dateString);
-      return date.toLocaleDateString(locale, {
-        month: "short",
-        day: "numeric",
-        year: "numeric",
-      });
+    // Top products are aggregated by the server; map to the shape the
+    // product details modal expects (including current stock and reorder point)
+    const topProducts = computed(() =>
+      (summary.value.top_products || []).map((p) => ({
+        name: p.name,
+        sku: p.sku,
+        category: p.category,
+        warehouse: p.warehouse,
+        unitsOrdered: p.units_ordered,
+        revenue: p.revenue,
+        stockLevel: p.stock_level,
+        quantityOnHand: p.quantity_on_hand,
+        reorderPoint: p.reorder_point,
+        firstOrderDate: p.first_order_date,
+      })),
+    );
+
+    const topProductRows = computed(() =>
+      topProducts.value.map((p) => ({
+        ...p,
+        displayName: translateProductName(p.name),
+        categoryLabel: translateCategory(p.category),
+        revenueLabel: formatCurrency(p.revenue, currentCurrency.value),
+        firstOrderLabel: formatDate(p.firstOrderDate),
+        stockBadge: getStockBadge(p.stockLevel),
+        stockLabel: translateStockLevel(p.stockLevel),
+      })),
+    );
+
+    // Filter backlog based on inventory filters
+    const backlogItems = computed(() => {
+      if (
+        selectedLocation.value === "all" &&
+        selectedCategory.value === "all"
+      ) {
+        return allBacklogItems.value;
+      }
+
+      // Get SKUs of items that match the filters
+      const validSkus = new Set(inventoryItems.value.map((item) => item.sku));
+      return allBacklogItems.value.filter((b) => validSkus.has(b.item_sku));
+    });
+
+    const backlogRows = computed(() =>
+      backlogItems.value.map((item) => ({
+        item,
+        name: translateProductName(item.item_name),
+        priorityLabel: translatePriority(item.priority),
+        shortage: Math.abs(item.quantity_needed - item.quantity_available),
+      })),
+    );
+
+    // Backlog takes no filters: fetch it once and reuse it
+    let backlogPromise = null;
+    const fetchBacklogOnce = () => {
+      if (!backlogPromise) {
+        backlogPromise = api.getBacklog().catch((err) => {
+          backlogPromise = null;
+          throw err;
+        });
+      }
+      return backlogPromise;
     };
+
+    const {
+      load: loadData,
+      error,
+      initialLoading,
+      refreshing,
+    } = useDataLoader(
+      () => {
+        const filters = getCurrentFilters();
+        return Promise.all([
+          api.getDashboardSummary(filters),
+          api.getInventory(filters),
+          fetchBacklogOnce(),
+        ]);
+      },
+      ([summaryData, inventoryData, backlogData]) => {
+        summary.value = summaryData;
+        inventoryItems.value = inventoryData;
+        // Keep local purchase order updates when the backlog was already loaded
+        if (allBacklogItems.value !== backlogData) {
+          allBacklogItems.value = backlogData;
+        }
+      },
+    );
 
     const showProductDetail = (product) => {
       selectedProduct.value = product;
@@ -967,6 +825,12 @@ export default {
         item.purchase_order = poData;
       }
       showPOModal.value = false;
+      toast.success(
+        t("toast.poCreated", {
+          id: poData.id,
+          order: item ? item.order_id : poData.backlog_item_id,
+        }),
+      );
     };
 
     // Watch for filter changes and reload data
@@ -982,28 +846,21 @@ export default {
     return {
       loadData,
       t,
-      loading,
+      initialLoading,
+      refreshing,
       error,
       summary,
       ordersData,
+      ordersPercent,
       fillRate,
+      donut,
       statusData,
       orderHealthMetrics,
-      categoryData,
-      maxCategoryValue,
-      orderTrendData,
-      maxOrderCount,
-      topProducts,
+      categoryRows,
+      topProductRows,
       backlogItems,
-      calculatePercentage,
-      getCircleSegment,
-      getStockBadge,
-      translateCategory,
-      translateStockLevel,
-      translatePriority,
-      formatDate,
+      backlogRows,
       revenueGoal,
-      revenueGoalDisplay,
       showProductModal,
       selectedProduct,
       showProductDetail,
@@ -1014,8 +871,6 @@ export default {
       selectedCurrency: currentCurrency,
       formatCurrency,
       Math,
-      translateProductName,
-      translateWarehouse,
       showPOModal,
       selectedBacklogForPO,
       poModalMode,
@@ -1026,6 +881,7 @@ export default {
   },
 };
 </script>
+
 
 <style scoped>
 .page-header {
@@ -1311,7 +1167,7 @@ export default {
   justify-content: space-between;
   padding-right: 1rem;
   font-size: 0.75rem;
-  color: #94a3b8;
+  color: #64748b;
   border-right: 1px solid #e2e8f0;
 }
 
@@ -1378,7 +1234,7 @@ export default {
 .no-data {
   padding: 2rem;
   text-align: center;
-  color: #94a3b8;
+  color: #64748b;
   font-size: 0.875rem;
 }
 
@@ -1438,7 +1294,6 @@ export default {
 }
 
 .task-input:focus {
-  outline: none;
   border-color: #667eea;
 }
 
@@ -1499,7 +1354,7 @@ export default {
 
 .task-item.completed .task-text {
   text-decoration: line-through;
-  color: #94a3b8;
+  color: #64748b;
 }
 
 .task-checkbox {
