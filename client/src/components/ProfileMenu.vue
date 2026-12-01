@@ -1,9 +1,13 @@
 <template>
-  <div class="profile-menu">
+  <div ref="menuRoot" class="profile-menu" @focusout="handleFocusOut" @keydown="handleMenuKeydown">
     <button
+      ref="triggerRef"
       class="profile-button"
+      aria-haspopup="menu"
+      :aria-expanded="isDropdownOpen"
       @click="toggleDropdown"
-      @blur="handleBlur"
+      @keydown.down.prevent="openAndFocus('first')"
+      @keydown.up.prevent="openAndFocus('last')"
     >
       <div class="avatar">
         {{ getInitials(currentUser.name) }}
@@ -21,7 +25,7 @@
       </svg>
     </button>
 
-    <div v-if="isDropdownOpen" class="dropdown-menu">
+    <div v-if="isDropdownOpen" class="dropdown-menu" role="menu" :aria-label="t('profile.menuLabel')">
       <div class="dropdown-header">
         <div class="avatar-large">
           {{ getInitials(currentUser.name) }}
@@ -36,7 +40,8 @@
 
       <button
         class="dropdown-item"
-        @mousedown.prevent="showProfileDetails"
+        role="menuitem"
+        @click="showProfileDetails"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path d="M9 9C10.6569 9 12 7.65685 12 6C12 4.34315 10.6569 3 9 3C7.34315 3 6 4.34315 6 6C6 7.65685 7.34315 9 9 9Z" stroke="currentColor" stroke-width="1.5"/>
@@ -47,7 +52,8 @@
 
       <button
         class="dropdown-item"
-        @mousedown.prevent="showTasks"
+        role="menuitem"
+        @click="showTasks"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path d="M15 3H3C2.44772 3 2 3.44772 2 4V14C2 14.5523 2.44772 15 3 15H15C15.5523 15 16 14.5523 16 14V4C16 3.44772 15.5523 3 15 3Z" stroke="currentColor" stroke-width="1.5"/>
@@ -61,7 +67,8 @@
 
       <button
         class="dropdown-item logout"
-        @mousedown.prevent="handleLogout"
+        role="menuitem"
+        @click="handleLogout"
       >
         <svg width="18" height="18" viewBox="0 0 18 18" fill="none">
           <path d="M7 15H4C3.44772 15 3 14.5523 3 14V4C3 3.44772 3.44772 3 4 3H7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
@@ -74,7 +81,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useAuth } from '../composables/useAuth'
 import { useI18n } from '../composables/useI18n'
 
@@ -88,29 +95,74 @@ const pendingTaskCount = computed(() => {
   return currentUser.value.tasks.filter(task => task.status === 'pending').length
 })
 
+const menuRoot = ref(null)
+const triggerRef = ref(null)
+
+const getItems = () => Array.from(menuRoot.value?.querySelectorAll('[role="menuitem"]') || [])
+
+const closeMenu = (returnFocus = false) => {
+  isDropdownOpen.value = false
+  if (returnFocus) triggerRef.value?.focus()
+}
+
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value
 }
 
-const handleBlur = () => {
-  // Delay to allow mousedown events on dropdown items to fire first
-  setTimeout(() => {
-    isDropdownOpen.value = false
-  }, 200)
+const openAndFocus = async (which) => {
+  isDropdownOpen.value = true
+  await nextTick()
+  const items = getItems()
+  ;(which === 'last' ? items[items.length - 1] : items[0])?.focus()
 }
 
+const handleFocusOut = (event) => {
+  if (!isDropdownOpen.value) return
+  if (event.relatedTarget && menuRoot.value?.contains(event.relatedTarget)) return
+  // relatedTarget is null when clicking non-focusable areas; the document click handler covers that
+  if (event.relatedTarget) closeMenu()
+}
+
+const handleMenuKeydown = (event) => {
+  if (!isDropdownOpen.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMenu(true)
+    return
+  }
+  const items = getItems()
+  if (!items.length || event.target === triggerRef.value) return
+  const idx = items.indexOf(document.activeElement)
+  let next = null
+  if (event.key === 'ArrowDown') next = items[(idx + 1) % items.length]
+  else if (event.key === 'ArrowUp') next = items[(idx - 1 + items.length) % items.length]
+  else if (event.key === 'Home') next = items[0]
+  else if (event.key === 'End') next = items[items.length - 1]
+  if (next) {
+    event.preventDefault()
+    next.focus()
+  }
+}
+
+const handleDocumentClick = (event) => {
+  if (isDropdownOpen.value && !menuRoot.value?.contains(event.target)) closeMenu()
+}
+
+onMounted(() => document.addEventListener('click', handleDocumentClick))
+onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick))
+
 const showProfileDetails = () => {
-  isDropdownOpen.value = false
+  closeMenu(true)
   emit('show-profile-details')
 }
 
 const showTasks = () => {
-  isDropdownOpen.value = false
+  closeMenu(true)
   emit('show-tasks')
 }
 
 const handleLogout = () => {
-  isDropdownOpen.value = false
+  closeMenu(true)
   logout()
 }
 </script>

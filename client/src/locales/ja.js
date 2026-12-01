@@ -44,6 +44,7 @@ export default {
       title: 'カテゴリ別在庫価値'
     },
     inventoryShortages: {
+      viewDetails: '注文{order}の不足詳細を表示',
       title: '在庫不足',
       noShortages: '在庫不足なし - すべての注文を履行できます！',
       noData: '選択したフィルターのデータがありません',
@@ -59,6 +60,7 @@ export default {
       days: '日'
     },
     topProducts: {
+      viewDetails: '{name}の詳細を表示',
       title: '収益別トップ製品',
       sku: 'SKU',
       product: '製品',
@@ -75,6 +77,7 @@ export default {
 
   // Inventory
   inventory: {
+    viewDetails: '{sku}の詳細を表示',
     title: '在庫',
     description: 'すべての在庫品目の追跡と管理',
     stockLevels: '在庫レベル',
@@ -189,6 +192,8 @@ export default {
 
   // Finance/Spending
   finance: {
+    viewTransaction: '取引{id}の詳細を表示',
+    viewMonthCosts: '{month}のコスト内訳を表示、合計{total}',
     title: '財務ダッシュボード',
     description: '収益、コスト、財務パフォーマンスの追跡',
     totalRevenue: '総収益',
@@ -334,6 +339,7 @@ export default {
 
   // Profile Menu
   profile: {
+    menuLabel: 'アカウントメニュー',
     profileDetails: 'プロフィール詳細',
     myTasks: 'マイタスク',
     logout: 'ログアウト'
@@ -364,6 +370,7 @@ export default {
 
   // Language
   language: {
+    label: '言語',
     english: 'English',
     japanese: '日本語',
     selectLanguage: '言語を選択'

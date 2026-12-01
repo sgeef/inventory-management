@@ -44,6 +44,7 @@ export default {
       title: 'Inventory Value by Category'
     },
     inventoryShortages: {
+      viewDetails: 'View shortage details for order {order}',
       title: 'Inventory Shortages',
       noShortages: 'No inventory shortages - all orders can be fulfilled!',
       noData: 'No inventory data for selected filters',
@@ -59,6 +60,7 @@ export default {
       days: 'days'
     },
     topProducts: {
+      viewDetails: 'View details for {name}',
       title: 'Top Products by Revenue',
       sku: 'SKU',
       product: 'Product',
@@ -75,6 +77,7 @@ export default {
 
   // Inventory
   inventory: {
+    viewDetails: 'View details for {sku}',
     title: 'Inventory',
     description: 'Track and manage all inventory items',
     stockLevels: 'Stock Levels',
@@ -189,6 +192,8 @@ export default {
 
   // Finance/Spending
   finance: {
+    viewTransaction: 'View details for transaction {id}',
+    viewMonthCosts: 'View cost breakdown for {month}, total {total}',
     title: 'Finance Dashboard',
     description: 'Track revenue, costs, and financial performance',
     totalRevenue: 'Total Revenue',
@@ -334,6 +339,7 @@ export default {
 
   // Profile Menu
   profile: {
+    menuLabel: 'Account menu',
     profileDetails: 'Profile Details',
     myTasks: 'My Tasks',
     logout: 'Logout'
@@ -364,6 +370,7 @@ export default {
 
   // Language
   language: {
+    label: 'Language',
     english: 'English',
     japanese: 'Japanese',
     selectLanguage: 'Select Language'

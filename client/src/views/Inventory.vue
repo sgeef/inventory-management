@@ -55,7 +55,16 @@
                 class="clickable-row"
                 @click="showItemDetail(item)"
               >
-                <td><strong>{{ item.sku }}</strong></td>
+                <td>
+                  <button
+                    type="button"
+                    class="row-action"
+                    :aria-label="t('inventory.viewDetails', { sku: item.sku })"
+                    @click.stop="showItemDetail(item)"
+                  >
+                    <strong>{{ item.sku }}</strong>
+                  </button>
+                </td>
                 <td>{{ translateProductName(item.name) }}</td>
                 <td>{{ translateCategory(item.category) }}</td>
                 <td><strong>{{ item.quantity_on_hand }}</strong></td>

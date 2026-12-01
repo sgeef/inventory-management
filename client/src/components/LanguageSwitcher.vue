@@ -1,9 +1,14 @@
 <template>
-  <div class="language-switcher">
+  <div ref="menuRoot" class="language-switcher" @focusout="handleFocusOut" @keydown="handleMenuKeydown">
     <button
+      ref="triggerRef"
       class="language-button"
+      aria-haspopup="listbox"
+      :aria-expanded="isDropdownOpen"
+      :aria-label="t('language.label')"
       @click="toggleDropdown"
-      @blur="handleBlur"
+      @keydown.down.prevent="openAndFocus('first')"
+      @keydown.up.prevent="openAndFocus('last')"
     >
       <svg
         width="20"
@@ -30,13 +35,15 @@
       </svg>
     </button>
 
-    <div v-if="isDropdownOpen" class="dropdown-menu">
+    <div v-if="isDropdownOpen" class="dropdown-menu" role="listbox" :aria-label="t('language.label')">
       <button
         v-for="locale in availableLocales"
         :key="locale"
         class="dropdown-item"
         :class="{ active: currentLocale === locale }"
-        @mousedown.prevent="selectLanguage(locale)"
+        role="option"
+        :aria-selected="currentLocale === locale"
+        @click="selectLanguage(locale)"
       >
         <span class="language-name">{{ getLanguageName(locale) }}</span>
         <svg
@@ -55,10 +62,10 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useI18n } from '../composables/useI18n'
 
-const { currentLocale, setLocale, availableLocales, localeName } = useI18n()
+const { t, currentLocale, setLocale, availableLocales, localeName } = useI18n()
 
 const isDropdownOpen = ref(false)
 
@@ -71,20 +78,63 @@ const getLanguageName = (locale) => {
   return languageNames[locale] || locale
 }
 
+const menuRoot = ref(null)
+const triggerRef = ref(null)
+
+const getItems = () => Array.from(menuRoot.value?.querySelectorAll('[role="option"]') || [])
+
+const closeMenu = (returnFocus = false) => {
+  isDropdownOpen.value = false
+  if (returnFocus) triggerRef.value?.focus()
+}
+
 const toggleDropdown = () => {
   isDropdownOpen.value = !isDropdownOpen.value
 }
 
-const handleBlur = () => {
-  // Delay to allow mousedown events on dropdown items to fire first
-  setTimeout(() => {
-    isDropdownOpen.value = false
-  }, 200)
+const openAndFocus = async (which) => {
+  isDropdownOpen.value = true
+  await nextTick()
+  const items = getItems()
+  ;(which === 'last' ? items[items.length - 1] : items[0])?.focus()
 }
+
+const handleFocusOut = (event) => {
+  if (!isDropdownOpen.value) return
+  if (event.relatedTarget && !menuRoot.value?.contains(event.relatedTarget)) closeMenu()
+}
+
+const handleMenuKeydown = (event) => {
+  if (!isDropdownOpen.value) return
+  if (event.key === 'Escape') {
+    event.preventDefault()
+    closeMenu(true)
+    return
+  }
+  const items = getItems()
+  if (!items.length || event.target === triggerRef.value) return
+  const idx = items.indexOf(document.activeElement)
+  let next = null
+  if (event.key === 'ArrowDown') next = items[(idx + 1) % items.length]
+  else if (event.key === 'ArrowUp') next = items[(idx - 1 + items.length) % items.length]
+  else if (event.key === 'Home') next = items[0]
+  else if (event.key === 'End') next = items[items.length - 1]
+  if (next) {
+    event.preventDefault()
+    next.focus()
+  }
+}
+
+const handleDocumentClick = (event) => {
+  if (isDropdownOpen.value && !menuRoot.value?.contains(event.target)) closeMenu()
+}
+
+onMounted(() => document.addEventListener('click', handleDocumentClick))
+onBeforeUnmount(() => document.removeEventListener('click', handleDocumentClick))
 
 const selectLanguage = (locale) => {
   setLocale(locale)
-  isDropdownOpen.value = false
+  closeMenu(true)
 }
 </script>
 

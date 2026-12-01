@@ -379,7 +379,14 @@
               <tbody>
                 <tr v-for="item in backlogItems" :key="item.id">
                   <td @click="showBacklogDetail(item)" style="cursor: pointer">
-                    <strong>{{ item.order_id }}</strong>
+                    <button
+                      type="button"
+                      class="row-action"
+                      :aria-label="t('dashboard.inventoryShortages.viewDetails', { order: item.order_id })"
+                      @click.stop="showBacklogDetail(item)"
+                    >
+                      <strong>{{ item.order_id }}</strong>
+                    </button>
                   </td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer">
                     <strong>{{ item.item_sku }}</strong>
@@ -465,7 +472,14 @@
                   @click="showProductDetail(item)"
                 >
                   <td>
-                    <strong>{{ translateProductName(item.name) }}</strong>
+                    <button
+                      type="button"
+                      class="row-action"
+                      :aria-label="t('dashboard.topProducts.viewDetails', { name: translateProductName(item.name) })"
+                      @click.stop="showProductDetail(item)"
+                    >
+                      <strong>{{ translateProductName(item.name) }}</strong>
+                    </button>
                   </td>
                   <td>{{ item.sku }}</td>
                   <td>{{ translateCategory(item.category) }}</td>

@@ -81,9 +81,10 @@
                       type="checkbox"
                       :checked="task.status === 'completed'"
                       @change="$emit('toggle-task', task.id)"
+                      :id="`task-check-${task.id}`"
                       class="task-checkbox"
                     />
-                    <span class="task-title" @click="$emit('toggle-task', task.id)">{{ task.title }}</span>
+                    <label class="task-title" :for="`task-check-${task.id}`">{{ task.title }}</label>
                   </div>
                   <button @click="$emit('delete-task', task.id)" class="task-delete-btn" title="Delete task">
                     ×
