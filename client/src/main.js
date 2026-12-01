@@ -1,26 +1,42 @@
-import { createApp } from 'vue'
+import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
-import Dashboard from './views/Dashboard.vue'
-import Inventory from './views/Inventory.vue'
-import Orders from './views/Orders.vue'
-import Demand from './views/Demand.vue'
-import Restocking from './views/Restocking.vue'
-import Spending from './views/Spending.vue'
-import Reports from './views/Reports.vue'
+import { useI18n } from './composables/useI18n'
+
+const routes = [
+  { path: '/', component: () => import('./views/Dashboard.vue'), meta: { titleKey: 'nav.overview' } },
+  { path: '/inventory', component: () => import('./views/Inventory.vue'), meta: { titleKey: 'nav.inventory' } },
+  { path: '/orders', component: () => import('./views/Orders.vue'), meta: { titleKey: 'nav.orders' } },
+  { path: '/demand', component: () => import('./views/Demand.vue'), meta: { titleKey: 'nav.demandForecast' } },
+  { path: '/restocking', component: () => import('./views/Restocking.vue'), meta: { titleKey: 'nav.restocking' } },
+  { path: '/spending', component: () => import('./views/Spending.vue'), meta: { titleKey: 'nav.finance' } },
+  { path: '/reports', component: () => import('./views/Reports.vue'), meta: { titleKey: 'nav.reports' } }
+]
 
 const router = createRouter({
   history: createWebHistory(),
-  routes: [
-    { path: '/', component: Dashboard },
-    { path: '/inventory', component: Inventory },
-    { path: '/orders', component: Orders },
-    { path: '/demand', component: Demand },
-    { path: '/restocking', component: Restocking },
-    { path: '/spending', component: Spending },
-    { path: '/reports', component: Reports }
-  ]
+  routes
 })
+
+const { t, currentLocale } = useI18n()
+
+// Keep <html lang> and the per-route document title in sync with the locale
+const updateTitle = () => {
+  const key = router.currentRoute.value.meta?.titleKey
+  const app = t('pageTitle.app')
+  document.title = key ? `${t(key)} | ${app}` : app
+}
+
+watch(
+  currentLocale,
+  (locale) => {
+    document.documentElement.lang = locale
+    updateTitle()
+  },
+  { immediate: true }
+)
+
+router.afterEach(updateTitle)
 
 const app = createApp(App)
 app.use(router)

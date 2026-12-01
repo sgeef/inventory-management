@@ -343,6 +343,34 @@ export default {
     }
   },
 
+  // ページタイトル (document.title)
+  pageTitle: {
+    app: '在庫管理'
+  },
+
+  // バックログ
+  backlog: {
+    title: 'バックログ管理',
+    description: '在庫不足の追跡と解消',
+    loading: 'バックログを読み込み中...',
+    highPriority: '優先度: 高',
+    mediumPriority: '優先度: 中',
+    lowPriority: '優先度: 低',
+    totalItems: 'バックログ総数',
+    itemsTitle: 'バックログ項目',
+    empty: 'バックログはありません - すべての注文を出荷できます',
+    orderId: '注文ID',
+    sku: 'SKU',
+    itemName: '品名',
+    quantityNeeded: '必要数量',
+    quantityAvailable: '在庫数量',
+    shortage: '不足数',
+    daysDelayed: '遅延日数',
+    priority: '優先度',
+    unitsShort: '{count}個不足',
+    days: '{count}日'
+  },
+
   // Months
   months: {
     jan: '1月',
