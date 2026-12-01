@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">Loading backlog...</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadBacklog" />
     <div v-else>
       <div class="stats-grid">
         <div class="stat-card danger">
@@ -82,12 +82,14 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
 
 export default {
   name: 'Backlog',
+  components: { ErrorState },
   setup() {
     const loading = ref(true)
     const error = ref(null)
@@ -109,6 +111,7 @@ export default {
     })
 
     const loadBacklog = async () => {
+      error.value = null
       try {
         loading.value = true
         const filters = getCurrentFilters()
@@ -124,7 +127,8 @@ export default {
         allBacklogItems.value = backlogData
         inventoryItems.value = inventoryData
       } catch (err) {
-        error.value = 'Failed to load backlog: ' + err.message
+        console.error('Failed to load backlog data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -142,6 +146,7 @@ export default {
     onMounted(loadBacklog)
 
     return {
+      loadBacklog,
       loading,
       error,
       backlogItems,

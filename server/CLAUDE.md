@@ -155,8 +155,8 @@ def get_item(item_id: str):
 ### CORS Configuration
 
 **Development:**
-- Allow all origins during development (`allow_origins=["*"]`)
-- Useful for frontend dev server on different port
+- Origins come from the `CORS_ORIGINS` env var (comma-separated); defaults to `http://localhost:3000` and `http://127.0.0.1:3000`
+- The server binds to `127.0.0.1` by default; set `HOST=0.0.0.0` to expose it on the network
 
 **Production:**
 - Restrict to specific origins only
@@ -272,7 +272,7 @@ server/
 
 **Current State:**
 - No authentication (demo only)
-- CORS allows all origins
+- CORS limited to the local frontend (override with `CORS_ORIGINS`); server binds to 127.0.0.1
 - No rate limiting
 - No input validation beyond types
 - Suitable for local development only

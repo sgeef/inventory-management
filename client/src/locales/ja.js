@@ -172,6 +172,13 @@ export default {
     placing: '発注中...',
     loadError: '推奨品目の読み込みに失敗しました',
     orderError: '発注に失敗しました',
+    confirmOrder: {
+      title: '補充発注の確認',
+      message: 'この発注は支出が確定し、取り消すことはできません。',
+      lineItems: '明細件数',
+      total: '発注合計',
+      confirm: '発注を確定'
+    },
     confirmation: {
       title: '発注が完了しました',
       orderNumber: '注文番号',
@@ -362,10 +369,44 @@ export default {
     selectLanguage: '言語を選択'
   },
 
+  // 発注書
+  purchaseOrder: {
+    createButton: '発注書を作成',
+    viewButton: '発注書を表示',
+    createTitle: '発注書の作成',
+    viewTitle: '発注書の詳細',
+    shortage: '不足数',
+    units: '個',
+    supplierName: '仕入先名',
+    quantity: '数量',
+    unitCost: '単価',
+    total: '合計',
+    expectedDeliveryDate: '納品予定日',
+    notes: '備考（任意）',
+    poId: '発注書ID',
+    status: 'ステータス',
+    createdDate: '作成日',
+    submit: '発注書を作成',
+    submitting: '作成中...',
+    loading: '発注書を読み込み中...',
+    loadFailed: '発注書の読み込みに失敗しました',
+    createFailed: '発注書の作成に失敗しました',
+    errors: {
+      supplierRequired: '仕入先名は必須です',
+      quantityInvalid: '数量は1以上の整数で入力してください',
+      unitCostInvalid: '単価は0より大きい値を入力してください',
+      dateRequired: '納品予定日は必須です',
+      datePast: '納品予定日は本日以降の日付にしてください'
+    }
+  },
+
   // Common
   common: {
     loading: '読み込み中...',
     error: 'エラー',
+    loadError: 'データを読み込めませんでした。もう一度お試しください。',
+    retry: '再試行',
+    networkError: 'サーバーに接続できません。接続を確認して、もう一度お試しください。',
     noData: 'データがありません',
     viewDetails: '詳細を見る',
     close: '閉じる',

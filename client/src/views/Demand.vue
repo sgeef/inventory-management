@@ -6,7 +6,7 @@
     </div>
 
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
-    <div v-else-if="error" class="error">{{ error }}</div>
+    <ErrorState v-else-if="error" @retry="loadForecasts" />
     <div v-else>
       <div class="demand-trend-cards">
         <div class="trend-card increasing-card">
@@ -111,6 +111,7 @@
 </template>
 
 <script>
+import ErrorState from '../components/ErrorState.vue'
 import { ref, onMounted, watch, computed } from 'vue'
 import { api } from '../api'
 import { useFilters } from '../composables/useFilters'
@@ -118,6 +119,7 @@ import { useI18n } from '../composables/useI18n'
 
 export default {
   name: 'Demand',
+  components: { ErrorState },
   setup() {
     const { t } = useI18n()
     const loading = ref(true)
@@ -140,6 +142,7 @@ export default {
     })
 
     const loadForecasts = async () => {
+      error.value = null
       try {
         loading.value = true
         const filters = getCurrentFilters()
@@ -155,7 +158,8 @@ export default {
         allForecasts.value = forecastsData
         inventoryItems.value = inventoryData
       } catch (err) {
-        error.value = 'Failed to load demand forecasts: ' + err.message
+        console.error('Failed to load demand data:', err)
+        error.value = true
       } finally {
         loading.value = false
       }
@@ -210,6 +214,7 @@ export default {
     onMounted(loadForecasts)
 
     return {
+      loadForecasts,
       t,
       loading,
       error,
