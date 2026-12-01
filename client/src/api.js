@@ -1,6 +1,10 @@
 import axios from "axios";
 
-const API_BASE_URL = "http://localhost:8001/api";
+const API_BASE_URL =
+  import.meta.env.VITE_API_BASE_URL || "http://localhost:8001/api";
+
+// Encode IDs before putting them in a URL path so they can't alter the route.
+const enc = (id) => encodeURIComponent(String(id));
 
 export const api = {
   async getInventory(filters = {}) {
@@ -17,7 +21,7 @@ export const api = {
   },
 
   async getInventoryItem(id) {
-    const response = await axios.get(`${API_BASE_URL}/inventory/${id}`);
+    const response = await axios.get(`${API_BASE_URL}/inventory/${enc(id)}`);
     return response.data;
   },
 
@@ -39,7 +43,7 @@ export const api = {
   },
 
   async getOrder(id) {
-    const response = await axios.get(`${API_BASE_URL}/orders/${id}`);
+    const response = await axios.get(`${API_BASE_URL}/orders/${enc(id)}`);
     return response.data;
   },
 
@@ -135,12 +139,12 @@ export const api = {
   },
 
   async deleteTask(taskId) {
-    const response = await axios.delete(`${API_BASE_URL}/tasks/${taskId}`);
+    const response = await axios.delete(`${API_BASE_URL}/tasks/${enc(taskId)}`);
     return response.data;
   },
 
   async toggleTask(taskId) {
-    const response = await axios.patch(`${API_BASE_URL}/tasks/${taskId}`);
+    const response = await axios.patch(`${API_BASE_URL}/tasks/${enc(taskId)}`);
     return response.data;
   },
 
@@ -174,7 +178,7 @@ export const api = {
 
   async getPurchaseOrderByBacklogItem(backlogItemId) {
     const response = await axios.get(
-      `${API_BASE_URL}/purchase-orders/${backlogItemId}`,
+      `${API_BASE_URL}/purchase-orders/${enc(backlogItemId)}`,
     );
     return response.data;
   },
