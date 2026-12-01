@@ -53,7 +53,13 @@
               <span>{{ currencySymbol }}{{ Math.round(maxRevenueValue * 0.25) }}K</span>
               <span>{{ currencySymbol }}0</span>
             </div>
-            <div class="chart-area">
+            <ChartDataTable
+              id="chart-revenue-costs-summary"
+              :caption="t('finance.revenueVsCosts.title')"
+              :headers="[t('chartA11y.month'), t('finance.revenueVsCosts.revenue'), t('finance.revenueVsCosts.costs')]"
+              :rows="monthlyRevenue.map((m) => [translateMonth(m.month), currencySymbol + m.revenue.toLocaleString(), currencySymbol + m.costs.toLocaleString()])"
+            />
+            <div class="chart-area" role="img" aria-labelledby="chart-revenue-costs-summary">
               <div v-for="month in monthlyRevenue" :key="month.month" class="bar-group-revenue">
                 <div class="revenue-bars">
                   <div class="revenue-bar" :style="{ height: getRevenueBarHeight(month.revenue) + '%' }" :title="`Revenue: ${currencySymbol}${month.revenue.toLocaleString()}`"></div>
@@ -87,7 +93,13 @@
               <span>{{ currencySymbol }}5K</span>
               <span>{{ currencySymbol }}0</span>
             </div>
-            <div class="chart-area">
+            <ChartDataTable
+              id="chart-cost-flow-summary"
+              :caption="t('finance.monthlyCostFlow.title')"
+              :headers="[t('chartA11y.month'), t('finance.monthlyCostFlow.procurement'), t('finance.monthlyCostFlow.operational'), t('finance.monthlyCostFlow.labor'), t('finance.monthlyCostFlow.overhead')]"
+              :rows="monthlySpending.map((m) => [translateMonth(m.month), currencySymbol + m.procurement.toLocaleString(), currencySymbol + m.operational.toLocaleString(), currencySymbol + m.labor.toLocaleString(), currencySymbol + m.overhead.toLocaleString()])"
+            />
+            <div class="chart-area" role="group" :aria-label="t('finance.monthlyCostFlow.title')">
               <div v-for="month in monthlySpending" :key="month.month" class="bar-group">
                 <div
                   class="stacked-bar"

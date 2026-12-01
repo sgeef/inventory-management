@@ -114,11 +114,13 @@
                 }}</label>
                 <input
                   id="po-supplier"
+                  :aria-invalid="errors.supplier_name ? 'true' : undefined"
+                  :aria-describedby="errors.supplier_name ? 'po-supplier-error' : undefined"
                   v-model.trim="form.supplier_name"
                   type="text"
                   maxlength="200"
                 />
-                <div v-if="errors.supplier_name" class="field-error">
+                <div v-if="errors.supplier_name" id="po-supplier-error" class="field-error">
                   {{ errors.supplier_name }}
                 </div>
               </div>
@@ -128,12 +130,14 @@
                 }}</label>
                 <input
                   id="po-quantity"
+                  :aria-invalid="errors.quantity ? 'true' : undefined"
+                  :aria-describedby="errors.quantity ? 'po-quantity-error' : undefined"
                   v-model="form.quantity"
                   type="number"
                   min="1"
                   step="1"
                 />
-                <div v-if="errors.quantity" class="field-error">
+                <div v-if="errors.quantity" id="po-quantity-error" class="field-error">
                   {{ errors.quantity }}
                 </div>
               </div>
@@ -141,12 +145,14 @@
                 <label for="po-cost">{{ t("purchaseOrder.unitCost") }}</label>
                 <input
                   id="po-cost"
+                  :aria-invalid="errors.unit_cost ? 'true' : undefined"
+                  :aria-describedby="errors.unit_cost ? 'po-cost-error' : undefined"
                   v-model="form.unit_cost"
                   type="number"
                   min="0"
                   step="0.01"
                 />
-                <div v-if="errors.unit_cost" class="field-error">
+                <div v-if="errors.unit_cost" id="po-cost-error" class="field-error">
                   {{ errors.unit_cost }}
                 </div>
               </div>
@@ -156,11 +162,13 @@
                 }}</label>
                 <input
                   id="po-date"
+                  :aria-invalid="errors.expected_delivery_date ? 'true' : undefined"
+                  :aria-describedby="errors.expected_delivery_date ? 'po-date-error' : undefined"
                   v-model="form.expected_delivery_date"
                   type="date"
                   :min="todayString"
                 />
-                <div v-if="errors.expected_delivery_date" class="field-error">
+                <div v-if="errors.expected_delivery_date" id="po-date-error" class="field-error">
                   {{ errors.expected_delivery_date }}
                 </div>
               </div>
@@ -177,7 +185,7 @@
                   maxlength="1000"
                 ></textarea>
               </div>
-              <div v-if="submitError" class="error-message full">
+              <div v-if="submitError" class="error-message full" role="alert">
                 {{ submitError }}
               </div>
             </form>
@@ -206,7 +214,7 @@
 
 <script>
 import BaseModal from "./BaseModal.vue"
-import { ref, reactive, computed, watch } from "vue";
+import { ref, reactive, computed, watch, nextTick } from "vue";
 import { api } from "../api";
 import { useI18n } from "../composables/useI18n";
 import { extractError as sharedExtractError } from "../utils/errors";
@@ -360,7 +368,14 @@ export default {
       );
 
     const submit = async () => {
-      if (submitting.value || !validate()) return;
+      if (submitting.value) return;
+      if (!validate()) {
+        await nextTick();
+        document
+          .querySelector('#po-form [aria-invalid="true"]')
+          ?.focus();
+        return;
+      }
       submitting.value = true;
       submitError.value = null;
       try {

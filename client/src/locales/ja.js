@@ -8,6 +8,8 @@ export default {
     demandForecast: '需要予測',
     restocking: '補充発注',
     reports: 'レポート',
+    menu: 'メニュー',
+    primary: 'メインナビゲーション',
     companyName: '触媒コンポーネンツ',
     subtitle: '在庫管理システム'
   },
@@ -84,6 +86,7 @@ export default {
     stockLevels: '在庫レベル',
     skus: 'SKU',
     searchPlaceholder: '品目名で検索...',
+    searchLabel: '在庫を検索',
     clearSearch: '検索をクリア',
     totalItems: '総品目数',
     totalValue: '総価値',
@@ -259,7 +262,8 @@ export default {
     category: 'カテゴリ',
     orderStatus: '注文ステータス',
     all: 'すべて',
-    allMonths: 'すべての月'
+    allMonths: 'すべての月',
+    reset: 'すべてのフィルタをリセット'
   },
 
   // Statuses
@@ -538,5 +542,12 @@ export default {
     'Premier Industries': 'プレミア工業',
     'Stellar Components Ltd': 'ステラコンポーネンツ',
     'Dynamic Systems Ltd': 'ダイナミックシステムズ'
+  },
+
+  // Chart text alternatives
+  chartA11y: {
+    status: 'ステータス',
+    orders: '注文数',
+    month: '月'
   }
 }

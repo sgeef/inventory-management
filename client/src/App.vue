@@ -1,12 +1,31 @@
 <template>
   <div class="app">
-    <header class="top-nav">
+    <header class="top-nav" @keydown.esc="closeMenu">
       <div class="nav-container">
         <div class="logo">
           <h1>{{ t('nav.companyName') }}</h1>
           <span class="subtitle">{{ t('nav.subtitle') }}</span>
         </div>
-        <nav class="nav-tabs">
+        <button
+          ref="menuButton"
+          type="button"
+          class="nav-toggle"
+          aria-controls="primary-nav"
+          :aria-expanded="menuOpen ? 'true' : 'false'"
+          @click="menuOpen = !menuOpen"
+        >
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" d="M3 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 5a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
+          </svg>
+          <span>{{ t('nav.menu') }}</span>
+        </button>
+        <nav
+          id="primary-nav"
+          class="nav-tabs"
+          :class="{ open: menuOpen }"
+          :aria-label="t('nav.primary')"
+          @click="menuOpen = false"
+        >
           <router-link to="/" :class="{ active: $route.path === '/' }">
             {{ t('nav.overview') }}
           </router-link>
@@ -37,7 +56,7 @@
       </div>
     </header>
     <FilterBar />
-    <main class="main-content">
+    <main id="main-content" class="main-content">
       <router-view />
     </main>
 
@@ -58,7 +77,7 @@
 </template>
 
 <script>
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, onBeforeUnmount, computed, nextTick } from 'vue'
 import { api } from './api'
 import { useAuth } from './composables/useAuth'
 import { useI18n } from './composables/useI18n'
@@ -83,6 +102,23 @@ export default {
     const showProfileDetails = ref(false)
     const showTasks = ref(false)
     const apiTasks = ref([])
+    const menuOpen = ref(false)
+    const menuButton = ref(null)
+
+    // Close the collapsible nav on Escape and return focus to its toggle
+    const closeMenu = () => {
+      if (!menuOpen.value) return
+      menuOpen.value = false
+      nextTick(() => menuButton.value?.focus())
+    }
+
+    // Reset when the viewport grows past the collapse breakpoint
+    const wideQuery = window.matchMedia('(min-width: 1101px)')
+    const onWide = (e) => {
+      if (e.matches) menuOpen.value = false
+    }
+    wideQuery.addEventListener('change', onWide)
+    onBeforeUnmount(() => wideQuery.removeEventListener('change', onWide))
 
     // Merge mock tasks from currentUser with API tasks
     const tasks = computed(() => {
@@ -155,6 +191,9 @@ export default {
       t,
       showProfileDetails,
       showTasks,
+      menuOpen,
+      menuButton,
+      closeMenu,
       tasks,
       addTask,
       deleteTask,
@@ -189,6 +228,42 @@ body {
   display: flex;
   flex-direction: column;
   min-height: 100vh;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.nav-toggle {
+  display: none;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  color: #0f172a;
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.nav-toggle:hover {
+  background: #f1f5f9;
+}
+
+.nav-toggle svg {
+  width: 18px;
+  height: 18px;
 }
 
 .top-nav {
@@ -513,5 +588,105 @@ tbody tr:hover {
   color: inherit;
   text-align: inherit;
   cursor: pointer;
+}
+
+/* Responsive layout */
+@media (max-width: 1100px) {
+  .nav-container {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 70px;
+    padding: 0.5rem 1rem;
+    row-gap: 0.5rem;
+  }
+
+  .logo {
+    flex: 1 1 auto;
+  }
+
+  .nav-toggle {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
+  .nav-container > .nav-tabs {
+    display: none;
+    order: 10;
+    flex-direction: column;
+    flex-basis: 100%;
+    width: 100%;
+    margin: 0;
+    padding-bottom: 0.5rem;
+  }
+
+  .nav-container > .nav-tabs.open {
+    display: flex;
+  }
+
+  .nav-tabs a {
+    padding: 0.75rem 1rem;
+  }
+
+  .nav-tabs a.active::after {
+    top: 0;
+    bottom: 0;
+    right: auto;
+    width: 3px;
+    height: auto;
+  }
+
+  .main-content {
+    padding: 1rem;
+  }
+
+  .charts-grid,
+  .two-column-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .subtitle {
+    display: none;
+  }
+
+  .nav-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .main-content {
+    padding: 0.75rem;
+  }
+
+  .stats-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .stat-value {
+    font-size: 1.75rem;
+  }
+
+  .card,
+  .stat-card {
+    padding: 1rem;
+  }
+
+  .card-header {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  .page-header h2 {
+    font-size: 1.5rem;
+  }
+
+  .order-health-container {
+    grid-template-columns: 1fr !important;
+  }
 }
 </style>

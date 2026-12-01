@@ -145,7 +145,12 @@
             <div class="order-health-container">
               <!-- Left: Donut Chart -->
               <div class="order-health-chart">
-                <svg viewBox="0 0 200 200" class="donut-svg-compact">
+                <svg
+                  viewBox="0 0 200 200"
+                  class="donut-svg-compact"
+                  role="img"
+                  aria-labelledby="chart-order-status-summary"
+                >
                   <circle
                     cx="100"
                     cy="100"
@@ -215,22 +220,33 @@
                     {{ orderHealthMetrics.totalOrders }}
                   </text>
                 </svg>
+                <ChartDataTable
+                  id="chart-order-status-summary"
+                  :caption="t('dashboard.orderHealth.title')"
+                  :headers="[t('chartA11y.status'), t('chartA11y.orders')]"
+                  :rows="[
+                    [t('status.delivered'), statusData.delivered],
+                    [t('status.shipped'), statusData.shipped],
+                    [t('status.processing'), statusData.processing],
+                    [t('status.backordered'), statusData.backordered],
+                  ]"
+                />
                 <div class="donut-legend-compact">
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #10b981"></span
-                    >{{ t("status.delivered") }}
+                    >{{ t("status.delivered") }}: {{ statusData.delivered }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #3b82f6"></span
-                    >{{ t("status.shipped") }}
+                    >{{ t("status.shipped") }}: {{ statusData.shipped }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #f59e0b"></span
-                    >{{ t("status.processing") }}
+                    >{{ t("status.processing") }}: {{ statusData.processing }}
                   </div>
                   <div class="legend-item-compact">
                     <span class="legend-dot" style="background: #ef4444"></span
-                    >{{ t("status.backordered") }}
+                    >{{ t("status.backordered") }}: {{ statusData.backordered }}
                   </div>
                 </div>
               </div>

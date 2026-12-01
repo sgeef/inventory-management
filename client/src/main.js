@@ -2,6 +2,7 @@ import { createApp, watch } from 'vue'
 import { createRouter, createWebHistory } from 'vue-router'
 import App from './App.vue'
 import { useI18n } from './composables/useI18n'
+import ChartDataTable from './components/ChartDataTable.vue'
 
 const routes = [
   { path: '/', component: () => import('./views/Dashboard.vue'), meta: { titleKey: 'nav.overview' } },
@@ -40,4 +41,5 @@ router.afterEach(updateTitle)
 
 const app = createApp(App)
 app.use(router)
+app.component('ChartDataTable', ChartDataTable)
 app.mount('#app')
