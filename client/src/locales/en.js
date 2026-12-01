@@ -487,7 +487,25 @@ export default {
     search: 'Search',
     filter: 'Filter',
     export: 'Export',
-    items: 'items'
+    items: 'items',
+    updating: 'Updating...'
+  },
+
+  // Toasts
+  toast: {
+    dismiss: 'Dismiss notification',
+    taskAddFailed: 'Could not add the task. Please try again.',
+    taskDeleteFailed: 'Could not delete the task. Please try again.',
+    taskToggleFailed: 'Could not update the task. Please try again.',
+    poCreated: 'Purchase order {id} created for {order}.'
+  },
+
+  // Empty states
+  emptyState: {
+    inventoryFilters: 'No inventory items match the current filters.',
+    inventorySearch: 'No inventory items match "{query}".',
+    demandFilters: 'No demand forecasts match the current filters.',
+    clearSearch: 'Clear search'
   },
 
   // Chart text alternatives

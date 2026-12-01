@@ -487,7 +487,25 @@ export default {
     search: '検索',
     filter: 'フィルター',
     export: 'エクスポート',
-    items: '件'
+    items: '件',
+    updating: '更新中...'
+  },
+
+  // Toasts
+  toast: {
+    dismiss: '通知を閉じる',
+    taskAddFailed: 'タスクを追加できませんでした。もう一度お試しください。',
+    taskDeleteFailed: 'タスクを削除できませんでした。もう一度お試しください。',
+    taskToggleFailed: 'タスクを更新できませんでした。もう一度お試しください。',
+    poCreated: '{order} の発注書 {id} を作成しました。'
+  },
+
+  // Empty states
+  emptyState: {
+    inventoryFilters: '現在のフィルターに一致する在庫品目がありません。',
+    inventorySearch: '「{query}」に一致する在庫品目がありません。',
+    demandFilters: '現在のフィルターに一致する需要予測がありません。',
+    clearSearch: '検索をクリア'
   },
 
   // Product Names

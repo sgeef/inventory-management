@@ -73,6 +73,8 @@
       @delete-task="deleteTask"
       @toggle-task="toggleTask"
     />
+
+    <ToastContainer />
   </div>
 </template>
 
@@ -86,6 +88,8 @@ import ProfileMenu from './components/ProfileMenu.vue'
 import ProfileDetailsModal from './components/ProfileDetailsModal.vue'
 import TasksModal from './components/TasksModal.vue'
 import LanguageSwitcher from './components/LanguageSwitcher.vue'
+import ToastContainer from './components/ToastContainer.vue'
+import { useToast } from './composables/useToast'
 
 export default {
   name: 'App',
@@ -94,11 +98,13 @@ export default {
     ProfileMenu,
     ProfileDetailsModal,
     TasksModal,
-    LanguageSwitcher
+    LanguageSwitcher,
+    ToastContainer
   },
   setup() {
     const { currentUser } = useAuth()
     const { t } = useI18n()
+    const toast = useToast()
     const showProfileDetails = ref(false)
     const showTasks = ref(false)
     const apiTasks = ref([])
@@ -140,6 +146,7 @@ export default {
         apiTasks.value.unshift(newTask)
       } catch (err) {
         console.error('Failed to add task:', err)
+        toast.error(t('toast.taskAddFailed'))
       }
     }
 
@@ -161,6 +168,7 @@ export default {
         }
       } catch (err) {
         console.error('Failed to delete task:', err)
+        toast.error(t('toast.taskDeleteFailed'))
       }
     }
 
@@ -182,6 +190,7 @@ export default {
         }
       } catch (err) {
         console.error('Failed to toggle task:', err)
+        toast.error(t('toast.taskToggleFailed'))
       }
     }
 
