@@ -28,9 +28,10 @@ yarn-error.log*
 *~
 .DS_Store
 
-# UV/Python package managers
-uv.lock
+# Lock files: ignored by default, but server/uv.lock is committed so server
+# dependencies are reproducible. client/package-lock.json stays ignored (see CLAUDE.md).
 *.lock
+!server/uv.lock
 
 # Test coverage
 .coverage
